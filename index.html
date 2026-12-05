@@ -369,8 +369,9 @@ button:not(:disabled):active, label.btn:active { background: var(--accent); colo
     // 始点を選ぶ間だけ、小さな十字で位置を示す（丸は使わない）
     if (S.mode === 'start') {
       var s0 = toS({ x: S.x, y: S.y });
-      ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.lineWidth = 4;
-      cross(s0, 9); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; cross(s0, 9);
+      // 十字の各腕はiPhone上で約1cm（1cm ≒ 64 CSSpx）、半透明
+      ctx.strokeStyle = 'rgba(0,0,0,.3)'; ctx.lineWidth = 4;
+      cross(s0, 64); ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 2; cross(s0, 64);
     }
   }
   function cross(s, r) {
