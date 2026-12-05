@@ -42,7 +42,7 @@ body {
 }
 main { max-width: 720px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
 header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
-h1 { font-size: 1.125rem; margin: 0; font-weight: 700; letter-spacing: .04em; }
+h1 { white-space: nowrap; flex: none; font-size: 1.125rem; margin: 0; font-weight: 700; letter-spacing: .04em; }
 #step { margin: 0; font-size: .875rem; color: var(--muted); text-align: right; }
 #stage { width: 100%; min-width: 0; }
 canvas { display: block; margin: 0 auto; touch-action: none; user-select: none; -webkit-user-select: none; }
@@ -50,18 +50,18 @@ canvas { display: block; margin: 0 auto; touch-action: none; user-select: none; 
 .bar { display: flex; flex-direction: column; gap: 10px; }
 body.full { overflow: hidden; }
 body.full #stage { position: fixed; z-index: 50; background: var(--bg); top: env(safe-area-inset-top, 0px); left: 0; right: 0; bottom: calc(52px + env(safe-area-inset-bottom, 0px)); }
-#fbar { position: fixed; z-index: 51; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; background: var(--bg); padding: 4px max(8px, env(safe-area-inset-right, 0px)) calc(4px + env(safe-area-inset-bottom, 0px)) max(8px, env(safe-area-inset-left, 0px)); }
+#fbar { position: fixed; z-index: 51; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; background: var(--bg); padding: 4px max(8px, env(safe-area-inset-right, 0px)) calc(4px + env(safe-area-inset-bottom, 0px)) max(8px, env(safe-area-inset-left, 0px)); }
 body.full.adj #stage { bottom: calc(52px + 164px + env(safe-area-inset-bottom, 0px)); }
 #fadj { position: fixed; z-index: 51; left: 0; right: 0; bottom: calc(52px + env(safe-area-inset-bottom, 0px)); height: 164px; display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; align-content: start; background: var(--panel); border-top: 1px solid var(--line); padding: 8px max(14px, env(safe-area-inset-right, 0px)) 4px max(14px, env(safe-area-inset-left, 0px)); }
 #fadj .fc { min-width: 0; }
 #fadj .fh { display: flex; justify-content: space-between; align-items: center; font-size: .8125rem; color: var(--muted); }
 #fadj input[type=number] { width: 84px; min-height: 36px; font: inherit; font-size: 1rem; text-align: right; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 0 8px; }
 #fadj input[type=range] { height: 36px; }
-#fbar button { min-height: 44px; padding: 0 4px; font-size: .875rem; }
+#fbar button { min-height: 44px; padding: 0 2px; font-size: .75rem; }
 #fbar button[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); font-weight: 700; }
 .seg button { padding: 0 4px; }
-.seg { display: grid; grid-template-columns: repeat(4, 1fr); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--panel); }
-.seg button { border: 0; border-radius: 0; min-height: 48px; font-weight: 500; }
+.seg { display: grid; grid-template-columns: repeat(5, 1fr); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--panel); }
+.seg button { border: 0; border-radius: 0; min-height: 48px; font-weight: 500; font-size: .8125rem; }
 .seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); font-weight: 700; }
 button, .btn {
   font: inherit; font-size: .9375rem; color: var(--fg); background: var(--panel);
@@ -102,6 +102,15 @@ details { background: var(--panel); border: 1px solid var(--line); border-radius
 summary { min-height: 44px; display: flex; align-items: center; padding: 0 14px; cursor: pointer; font-size: .9375rem; }
 .inner { padding: 0 14px 14px; display: flex; flex-direction: column; gap: 10px; }
 .inner .ctl { padding: 4px 0; border: 0; background: transparent; }
+.chk { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: .9375rem; }
+.chk input { width: 20px; height: 20px; accent-color: var(--accent); }
+.brow { display: flex; flex-direction: column; gap: 8px; padding: 10px 8px; border-top: 1px solid var(--line); border-radius: 8px; }
+.brow.sel { background: var(--bg); box-shadow: inset 0 0 0 2px var(--accent); }
+.bhead { display: flex; align-items: center; justify-content: space-between; font-weight: 500; }
+.bhead button { min-height: 40px; }
+.bgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; }
+.bgrid label { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: .8125rem; color: var(--muted); }
+.bgrid input { width: 88px; min-height: 40px; font: inherit; font-size: 1rem; text-align: right; color: var(--fg); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 0 8px; }
 /* 押したときの表示: どのボタンも押している間はオレンジになる */
 button:not(:disabled):active, label.btn:active { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
 .srow button[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); font-weight: 700; }
@@ -124,6 +133,7 @@ button:not(:disabled):active, label.btn:active { background: var(--accent); colo
       <button id="modeStart" type="button" aria-pressed="true">始点</button>
       <button id="modeAim" type="button" aria-pressed="false">線</button>
       <button id="modeImg" type="button" aria-pressed="false">画像</button>
+      <button id="modeBlock" type="button" aria-pressed="false">ブロック</button>
       <button id="modeFull" type="button">拡大</button>
     </div>
   </section>
@@ -156,6 +166,15 @@ button:not(:disabled):active, label.btn:active { background: var(--accent); colo
       <span>線の色</span>
       <div class="sw" id="sw"></div>
     </div>
+
+    <details>
+      <summary>ブロック（オプション）</summary>
+      <div class="inner">
+        <label class="chk"><input id="blkOn" type="checkbox">ブロックを使う</label>
+        <button id="addBlock" type="button">ブロックを追加</button>
+        <div id="blocks"></div>
+      </div>
+    </details>
 
     <details>
       <summary>各辺の位置を変える</summary>
@@ -200,6 +219,7 @@ button:not(:disabled):active, label.btn:active { background: var(--accent); colo
   <button id="fStart" type="button" aria-pressed="true">始点</button>
   <button id="fAim" type="button" aria-pressed="false">線</button>
   <button id="fImg" type="button" aria-pressed="false">画像</button>
+  <button id="fBlock" type="button" aria-pressed="false">ブロック</button>
   <button id="fAdj" type="button" aria-pressed="false">調整</button>
   <button id="fClose" type="button">閉じる</button>
 </div>
@@ -215,24 +235,47 @@ button:not(:disabled):active, label.btn:active { background: var(--accent); colo
     { name: '赤', v: '#ff3b30' }, { name: '黄', v: '#ffd60a' }, { name: '緑', v: '#30d158' },
     { name: '青', v: '#0a84ff' }, { name: '白', v: '#ffffff' }, { name: '黒', v: '#111111' }
   ];
-  var S = { W: 180, H: 200, x: 0.3 * 180, y: 0.78 * 200, dx: 0.42, dy: -0.9, n: 8, lw: 1.8, mode: 'start', color: COLORS[0].v, aimed: true };
+  var S = { W: 180, H: 200, x: 0.3 * 180, y: 0.78 * 200, dx: 0.42, dy: -0.9, n: 8, lw: 1.8, mode: 'start', color: COLORS[0].v, aimed: true, blocksOn: false };
   var view = { ox: 0, oy: 0, s: 1 }, off = { x: 0, y: 0 }, img = null, imgUrl = null, ip = { x: 0, y: 0, w: 1, h: 1 };
+  var blocks = [], selBlock = -1, bdrag = null, MINB = 2;   // ブロック: 内部座標（左上の壁が原点）
 
   function norm(x, y) { var l = Math.hypot(x, y); return { x: x / l, y: y / l }; }
+
+  // ブロック(オプション): 四角の面でも、壁と同じように入射角=反射角で跳ね返る
+  function shiftBlocks(dx, dy) { blocks.forEach(function (b) { b.x += dx; b.y += dy; }); }
+  // 点pから向きdへ進み、最初にぶつかるまでの距離tと、ぶつかった面の向き(ax)を返す
+  function castRay(p, d) {
+    var tx = d.x > 1e-12 ? (S.W - p.x) / d.x : d.x < -1e-12 ? -p.x / d.x : Infinity;
+    var ty = d.y > 1e-12 ? (S.H - p.y) / d.y : d.y < -1e-12 ? -p.y / d.y : Infinity;
+    var t = Math.min(tx, ty);
+    var ax = Math.abs(tx - ty) < 1e-9 ? 'xy' : (tx < ty ? 'x' : 'y');
+    if (S.blocksOn) blocks.forEach(function (b) {
+      // 始点がブロックの中にあるときは、そのブロックを無視する
+      if (p.x > b.x + 1e-9 && p.x < b.x + b.w - 1e-9 && p.y > b.y + 1e-9 && p.y < b.y + b.h - 1e-9) return;
+      var x1, x2, y1, y2, a, c;
+      if (Math.abs(d.x) < 1e-12) { if (p.x <= b.x || p.x >= b.x + b.w) return; x1 = -Infinity; x2 = Infinity; }
+      else { a = (b.x - p.x) / d.x; c = (b.x + b.w - p.x) / d.x; x1 = Math.min(a, c); x2 = Math.max(a, c); }
+      if (Math.abs(d.y) < 1e-12) { if (p.y <= b.y || p.y >= b.y + b.h) return; y1 = -Infinity; y2 = Infinity; }
+      else { a = (b.y - p.y) / d.y; c = (b.y + b.h - p.y) / d.y; y1 = Math.min(a, c); y2 = Math.max(a, c); }
+      var te = Math.max(x1, y1), tl = Math.min(x2, y2);
+      if (te > tl || te < 1e-9 || te >= t - 1e-9) return;
+      t = te;
+      ax = Math.abs(x1 - y1) < 1e-9 ? 'xy' : (x1 > y1 ? 'x' : 'y');
+    });
+    return { t: t, ax: ax };
+  }
 
   function trace() {
     var d = norm(S.dx, S.dy);
     var p = { x: S.x, y: S.y };
     var pts = [{ x: p.x, y: p.y }];
     for (var i = 0; i < S.n; i++) {
-      var tx = d.x > 1e-12 ? (S.W - p.x) / d.x : d.x < -1e-12 ? -p.x / d.x : Infinity;
-      var ty = d.y > 1e-12 ? (S.H - p.y) / d.y : d.y < -1e-12 ? -p.y / d.y : Infinity;
-      var t = Math.min(tx, ty);
-      if (!isFinite(t)) break;
-      p = { x: p.x + d.x * t, y: p.y + d.y * t };
+      var h = castRay(p, d);
+      if (!isFinite(h.t)) break;
+      p = { x: p.x + d.x * h.t, y: p.y + d.y * h.t };
       pts.push({ x: p.x, y: p.y });
-      if (Math.abs(tx - ty) < 1e-9) { d.x = -d.x; d.y = -d.y; }
-      else if (tx < ty) d.x = -d.x;
+      if (h.ax === 'xy') { d.x = -d.x; d.y = -d.y; }
+      else if (h.ax === 'x') d.x = -d.x;
       else d.y = -d.y;
     }
     return pts;
@@ -277,12 +320,26 @@ button:not(:disabled):active, label.btn:active { background: var(--accent); colo
       ctx.drawImage(img, ia.x, ia.y, ib.x - ia.x, ib.y - ia.y);
       ctx.restore();
     }
+    // ブロック(オプション): 緑の四角。長方形の外にはみ出した部分は切り取る
+    if (S.blocksOn && blocks.length) {
+      ctx.save(); ctx.beginPath(); ctx.rect(tl.x, tl.y, rw, rh); ctx.clip();
+      blocks.forEach(function (b, i) {
+        var A = toS({ x: b.x, y: b.y }), B = toS({ x: b.x + b.w, y: b.y + b.h });
+        ctx.fillStyle = 'rgba(34,197,94,.35)'; ctx.fillRect(A.x, A.y, B.x - A.x, B.y - A.y);
+        ctx.strokeStyle = '#22c55e'; ctx.lineWidth = 2.5; ctx.strokeRect(A.x, A.y, B.x - A.x, B.y - A.y);
+        if (S.mode === 'block' && i === selBlock) {
+          ctx.setLineDash([6, 4]); ctx.strokeStyle = css('--accent'); ctx.lineWidth = 2;
+          ctx.strokeRect(A.x + 3, A.y + 3, B.x - A.x - 6, B.y - A.y - 6); ctx.setLineDash([]);
+        }
+      });
+      ctx.restore();
+    }
     ctx.strokeStyle = css('--frame'); ctx.lineWidth = 1.5;
     ctx.strokeRect(tl.x, tl.y, rw, rh);
 
     // 辺を動かすつまみ（辺の外側、中央）
     var bg = css('--bg'), fr = css('--frame');
-    ((full && !adjOn) ? [] : handles()).forEach(function (hd) {
+    (((full && !adjOn) || S.mode === 'block') ? [] : handles()).forEach(function (hd) {
       var dx = hd.horiz ? 11 : 0, dy = hd.horiz ? 0 : 11;
       ctx.lineCap = 'round';
       ctx.strokeStyle = bg; ctx.lineWidth = 12;
@@ -294,9 +351,7 @@ button:not(:disabled):active, label.btn:active { background: var(--accent); colo
     // 線: 暗い縁取りの上に色線を重ね、どんな画像の上でも見えるようにする
     // 引く向きと逆に、壁までの線を1本だけ（反射しない）緑で出す
     var bk = norm(S.dx, S.dy); bk = { x: -bk.x, y: -bk.y };
-    var bkx = bk.x > 1e-12 ? (S.W - S.x) / bk.x : bk.x < -1e-12 ? -S.x / bk.x : Infinity;
-    var bky = bk.y > 1e-12 ? (S.H - S.y) / bk.y : bk.y < -1e-12 ? -S.y / bk.y : Infinity;
-    var bkt = Math.min(bkx, bky);
+    var bkt = castRay({ x: S.x, y: S.y }, bk).t;   // ブロックがあれば、その手前まで
     if (isFinite(bkt)) {
       var bs = toS({ x: S.x, y: S.y }), be = toS({ x: S.x + bk.x * bkt, y: S.y + bk.y * bkt });
       ctx.lineCap = 'round';
@@ -328,10 +383,12 @@ button:not(:disabled):active, label.btn:active { background: var(--accent); colo
     $('modeStart').setAttribute('aria-pressed', m === 'start');
     $('modeAim').setAttribute('aria-pressed', m === 'aim');
     $('modeImg').setAttribute('aria-pressed', m === 'img');
+    $('modeBlock').setAttribute('aria-pressed', m === 'block');
+    $('fBlock').setAttribute('aria-pressed', m === 'block');
     $('fStart').setAttribute('aria-pressed', m === 'start');
     $('fAim').setAttribute('aria-pressed', m === 'aim');
     $('fImg').setAttribute('aria-pressed', m === 'img');
-    $('step').textContent = m === 'start' ? '指の1.5cm左に始点が出ます' : m === 'aim' ? '長方形の中を指でスライド' : '1本指で移動、2本指で拡大縮小';
+    $('step').textContent = m === 'start' ? '指の1.5cm左に始点が出ます' : m === 'aim' ? '長方形の中を指でスライド' : m === 'block' ? 'ドラッグで移動、辺や角で大きさ変更' : '1本指で移動、2本指で拡大縮小';
     draw();
   }
 
@@ -393,6 +450,7 @@ button:not(:disabled):active, label.btn:active { background: var(--accent); colo
     });
     var sc = imgScale();
     $('size').textContent = (img ? '画像内の座標(px)  ' : '') + '横 ' + r1(S.W * sc) + ' × 縦 ' + r1(S.H * sc);
+    syncBlocks();
   }
   function dragEdge(m) {
     var cw = cv.clientWidth, ch = cv.clientHeight, s = view.s, MIN = 10;
@@ -400,11 +458,113 @@ button:not(:disabled):active, label.btn:active { background: var(--accent); colo
     var oW = S.W, oH = S.H, right = view.ox + S.W * s, bottom = view.oy + S.H * s;
     if (drag === 'right') S.W = Math.max(MIN, r1((mx - HOFF - view.ox) / s));
     else if (drag === 'bottom') S.H = Math.max(MIN, r1((my - HOFF - view.oy) / s));
-    else if (drag === 'left') { S.W = Math.max(MIN, r1((right - (mx + HOFF)) / s)); view.ox = right - S.W * s; S.x += S.W - oW; ip.x += S.W - oW; off.x -= S.W - oW; }
-    else if (drag === 'top') { S.H = Math.max(MIN, r1((bottom - (my + HOFF)) / s)); view.oy = bottom - S.H * s; S.y += S.H - oH; ip.y += S.H - oH; off.y -= S.H - oH; }
+    else if (drag === 'left') { S.W = Math.max(MIN, r1((right - (mx + HOFF)) / s)); view.ox = right - S.W * s; S.x += S.W - oW; ip.x += S.W - oW; shiftBlocks(S.W - oW, 0); off.x -= S.W - oW; }
+    else if (drag === 'top') { S.H = Math.max(MIN, r1((bottom - (my + HOFF)) / s)); view.oy = bottom - S.H * s; S.y += S.H - oH; ip.y += S.H - oH; shiftBlocks(0, S.H - oH); off.y -= S.H - oH; }
     S.x = Math.min(S.W - 0.5, Math.max(0.5, S.x));
     S.y = Math.min(S.H - 0.5, Math.max(0.5, S.y));
     syncLen(); draw();
+  }
+
+  // ブロックを触る: 中をドラッグで移動、辺や角のあたりをドラッグで大きさを変える
+  function hitBlock(m) {
+    if (!S.blocksOn) return null;
+    for (var i = blocks.length - 1; i >= 0; i--) {
+      var b = blocks[i], A = toS({ x: b.x, y: b.y }), B = toS({ x: b.x + b.w, y: b.y + b.h }), pad = 12;
+      if (m.x < A.x - pad || m.x > B.x + pad || m.y < A.y - pad || m.y > B.y + pad) continue;
+      var z = Math.max(8, Math.min(18, Math.min(B.x - A.x, B.y - A.y) / 3));
+      var nl = m.x <= A.x + z, nr = m.x >= B.x - z, nt = m.y <= A.y + z, nb = m.y >= B.y - z;
+      if (nl && nr) { if (m.x - A.x < B.x - m.x) nr = false; else nl = false; }
+      if (nt && nb) { if (m.y - A.y < B.y - m.y) nb = false; else nt = false; }
+      return { i: i, l: nl, r: nr, t: nt, b: nb, move: !(nl || nr || nt || nb) };
+    }
+    return null;
+  }
+  function moveBlock(m) {
+    var b = blocks[bdrag.i];
+    if (!b) return;
+    var dx = (m.x - bdrag.last.x) / view.s, dy = (m.y - bdrag.last.y) / view.s;
+    bdrag.last = m;
+    if (bdrag.move) { b.x += dx; b.y += dy; }
+    else {
+      if (bdrag.l) { var nx = Math.min(b.x + dx, b.x + b.w - MINB); b.w += b.x - nx; b.x = nx; }
+      if (bdrag.r) b.w = Math.max(MINB, b.w + dx);
+      if (bdrag.t) { var ny = Math.min(b.y + dy, b.y + b.h - MINB); b.h += b.y - ny; b.y = ny; }
+      if (bdrag.b) b.h = Math.max(MINB, b.h + dy);
+    }
+    syncBlocks(); draw();
+  }
+  // 数字の欄: 壁と同じ座標（画像があれば画像内のpx）で、左・上・右・下の位置を入れる
+  function syncBlocks() {
+    var box = $('blocks');
+    if (!box) return;
+    Array.prototype.forEach.call(box.querySelectorAll('input[data-i]'), function (el) {
+      if (el === document.activeElement) return;
+      var b = blocks[+el.getAttribute('data-i')];
+      if (!b) return;
+      var k = el.getAttribute('data-k');
+      var a = k === 'l' ? b.x + off.x : k === 'r' ? b.x + b.w + off.x : k === 't' ? b.y + off.y : b.y + b.h + off.y;
+      el.value = r1(absToView(k, a));
+    });
+  }
+  function setBlockEdge(i, k, v) {
+    var b = blocks[i];
+    if (!b) return;
+    var loc = viewToAbs(k, v) - ((k === 'l' || k === 'r') ? off.x : off.y);
+    if (k === 'l') { if (b.x + b.w - loc < MINB) return; b.w = b.x + b.w - loc; b.x = loc; }
+    else if (k === 'r') { if (loc - b.x < MINB) return; b.w = loc - b.x; }
+    else if (k === 't') { if (b.y + b.h - loc < MINB) return; b.h = b.y + b.h - loc; b.y = loc; }
+    else { if (loc - b.y < MINB) return; b.h = loc - b.y; }
+    draw();
+  }
+  function markSel() {
+    Array.prototype.forEach.call($('blocks').children, function (row, i) { row.classList.toggle('sel', i === selBlock); });
+  }
+  function renderBlocks() {
+    var box = $('blocks');
+    box.textContent = '';
+    if (!blocks.length) {
+      var p = document.createElement('p'); p.className = 'empty';
+      p.textContent = '「ブロックを追加」で、長方形の中に置けます'; box.appendChild(p); return;
+    }
+    blocks.forEach(function (b, i) {
+      var row = document.createElement('div'); row.className = 'brow';
+      var head = document.createElement('div'); head.className = 'bhead';
+      var title = document.createElement('span'); title.textContent = 'ブロック' + (i + 1);
+      var del = document.createElement('button'); del.type = 'button'; del.textContent = '削除';
+      del.addEventListener('click', function () {
+        blocks.splice(i, 1);
+        selBlock = blocks.length ? Math.min(selBlock, blocks.length - 1) : -1;
+        renderBlocks(); draw();
+      });
+      head.appendChild(title); head.appendChild(del); row.appendChild(head);
+      var grid = document.createElement('div'); grid.className = 'bgrid';
+      [['l', '左'], ['t', '上'], ['r', '右'], ['b', '下']].forEach(function (kk) {
+        var lab = document.createElement('label'); lab.appendChild(document.createTextNode(kk[1]));
+        var inp = document.createElement('input'); inp.type = 'number'; inp.step = 'any'; inp.inputMode = 'decimal';
+        inp.setAttribute('data-i', i); inp.setAttribute('data-k', kk[0]);
+        inp.setAttribute('aria-label', 'ブロック' + (i + 1) + 'の' + kk[1]);
+        inp.addEventListener('input', function () {
+          var v = parseFloat(inp.value);
+          if (isFinite(v)) setBlockEdge(i, kk[0], v);
+        });
+        inp.addEventListener('change', function () { syncBlocks(); });
+        lab.appendChild(inp); grid.appendChild(lab);
+      });
+      row.appendChild(grid);
+      row.addEventListener('focusin', function () { selBlock = i; markSel(); draw(); });
+      box.appendChild(row);
+    });
+    markSel(); syncBlocks();
+  }
+  function addBlock() {
+    var n = blocks.length, w = S.W * 0.3, h = S.H * 0.12;
+    blocks.push({ x: (S.W - w) / 2, y: Math.min(S.H - h, n * S.H * 0.2), w: w, h: h });   // 1つ目は上の壁にくっつけて置く
+    selBlock = blocks.length - 1;
+    renderBlocks(); draw();
+  }
+  function enableBlocks() {
+    S.blocksOn = true; $('blkOn').checked = true;
+    if (!blocks.length) addBlock(); else { renderBlocks(); draw(); }
   }
 
   var ptrs = {}, pinch = null, last = null;
@@ -440,6 +600,12 @@ button:not(:disabled):active, label.btn:active { background: var(--accent); colo
     if (pkeys().length === 2) { beginPinch(); return; }
     if (pkeys().length > 2) return;
     down = true;
+    if (S.mode === 'block') {
+      var hb = hitBlock(m);
+      selBlock = hb ? hb.i : -1;
+      bdrag = hb ? { i: hb.i, l: hb.l, r: hb.r, t: hb.t, b: hb.b, move: hb.move, last: m } : null;
+      markSel(); draw(); return;
+    }
     var hk = hitHandle(m);
     if (hk) { drag = hk; return; }
     if (S.mode === 'img') { last = m; return; }
@@ -452,6 +618,7 @@ button:not(:disabled):active, label.btn:active { background: var(--accent); colo
     if (!down) return;
     var m = pos(e);
     if (drag) { dragEdge(m); return; }
+    if (S.mode === 'block') { if (bdrag) moveBlock(m); return; }
     if (S.mode === 'img') {
       ip.x += (m.x - last.x) / view.s; ip.y += (m.y - last.y) / view.s;
       last = m; syncLen(); draw(); return;
@@ -463,6 +630,7 @@ button:not(:disabled):active, label.btn:active { background: var(--accent); colo
   function up() {
     if (!down) return;
     down = false;
+    if (bdrag) { bdrag = null; return; }
     if (drag) { drag = null; return; }
     if (S.mode === 'start') setMode('aim');   // 始点を決めたら、そのまま線を引く操作へ
   }
@@ -471,7 +639,7 @@ button:not(:disabled):active, label.btn:active { background: var(--accent); colo
     if (pinch) { if (pkeys().length < 2) pinch = null; return; }
     up();
   });
-  cv.addEventListener('pointercancel', function (e) { delete ptrs[e.pointerId]; pinch = null; down = false; drag = null; });
+  cv.addEventListener('pointercancel', function (e) { delete ptrs[e.pointerId]; pinch = null; down = false; drag = null; bdrag = null; });
 
   function aim(w) {
     var dx = w.x - S.x, dy = w.y - S.y;
@@ -482,6 +650,15 @@ button:not(:disabled):active, label.btn:active { background: var(--accent); colo
   $('modeStart').addEventListener('click', function () { setMode('start'); });
   $('modeAim').addEventListener('click', function () { setMode('aim'); });
   $('modeImg').addEventListener('click', function () { setMode('img'); });
+  // 「ブロック」を押すと、ブロックを使う設定になり、まだ無ければ1つ置く
+  $('modeBlock').addEventListener('click', function () { enableBlocks(); setMode('block'); });
+  $('fBlock').addEventListener('click', function () { enableBlocks(); setMode('block'); });
+  $('blkOn').addEventListener('change', function (e) {
+    S.blocksOn = e.target.checked;
+    if (S.blocksOn && !blocks.length) addBlock();
+    if (!S.blocksOn && S.mode === 'block') setMode('aim'); else draw();
+  });
+  $('addBlock').addEventListener('click', function () { S.blocksOn = true; $('blkOn').checked = true; addBlock(); });
   $('bounces').addEventListener('input', function (e) {
     var v = parseInt(e.target.value, 10);
     if (!(v >= 1)) return;
@@ -504,9 +681,9 @@ button:not(:disabled):active, label.btn:active { background: var(--accent); colo
     if (k === 'b' && v - off.y < 10) return;
     if (k === 't' && off.y + S.H - v < 10) return;
     var s = view.s, right = view.ox + S.W * s, bottom = view.oy + S.H * s, g;
-    if (k === 'l') { g = off.x - v; S.W += g; S.x += g; ip.x += g; off.x = v; view.ox = right - S.W * s; }
+    if (k === 'l') { g = off.x - v; S.W += g; S.x += g; ip.x += g; shiftBlocks(g, 0); off.x = v; view.ox = right - S.W * s; }
     else if (k === 'r') { S.W = v - off.x; }
-    else if (k === 't') { g = off.y - v; S.H += g; S.y += g; ip.y += g; off.y = v; view.oy = bottom - S.H * s; }
+    else if (k === 't') { g = off.y - v; S.H += g; S.y += g; ip.y += g; shiftBlocks(0, g); off.y = v; view.oy = bottom - S.H * s; }
     else { S.H = v - off.y; }
     var cw = cv.clientWidth, ch = cv.clientHeight, m = 8;
     if (view.ox < m || view.oy < m || view.ox + S.W * s > cw - m || view.oy + S.H * s > ch - m) resize();
@@ -560,9 +737,9 @@ button:not(:disabled):active, label.btn:active { background: var(--accent); colo
   function applyRect(z) {
     if (!canApply(z)) return;
     var al = viewToAbs('l', z.l), ar = viewToAbs('r', z.r), at = viewToAbs('t', z.t), ab = viewToAbs('b', z.b);
-    var sAx = S.x + off.x, sAy = S.y + off.y, iAx = ip.x + off.x, iAy = ip.y + off.y;
+    var sAx = S.x + off.x, sAy = S.y + off.y, iAx = ip.x + off.x, iAy = ip.y + off.y, oox = off.x, ooy = off.y;
     off.x = al; off.y = at; S.W = ar - al; S.H = ab - at;
-    ip.x = iAx - al; ip.y = iAy - at;
+    ip.x = iAx - al; ip.y = iAy - at; shiftBlocks(oox - al, ooy - at);
     S.x = Math.min(S.W - 0.5, Math.max(0.5, sAx - al));
     S.y = Math.min(S.H - 0.5, Math.max(0.5, sAy - at));
     resize(); syncLen(); saveLast();
@@ -787,7 +964,7 @@ button:not(:disabled):active, label.btn:active { background: var(--accent); colo
 
   // 拡大画面: 長方形だけを画面いっぱいに出す
   function setFull(on) {
-    full = on; drag = null; down = false; pinch = null; ptrs = {};
+    full = on; drag = null; bdrag = null; down = false; pinch = null; ptrs = {};
     document.body.classList.toggle('full', on);
     $('fbar').hidden = !on;
     adjOn = false; $('fAdj').setAttribute('aria-pressed', 'false');
@@ -807,6 +984,7 @@ button:not(:disabled):active, label.btn:active { background: var(--accent); colo
   $('fImg').addEventListener('click', function () { setMode('img'); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && full) setFull(false); });
 
+  renderBlocks();
   setMode('start');
   resize();
 })();
