@@ -350,26 +350,30 @@ button:not(:disabled):active, label.btn:active { background: var(--accent); colo
 
     // 線: 暗い縁取りの上に色線を重ね、どんな画像の上でも見えるようにする
     // 引く向きと逆に、壁までの線を1本だけ（反射しない）緑で出す
+    // 始点を選んでいる間は線を隠す（設定は残したまま。始点を決めて「線」に移ると同じ形で出る）
+    var hideLines = S.mode === 'start';
     var bk = norm(S.dx, S.dy); bk = { x: -bk.x, y: -bk.y };
     var bkt = castRay({ x: S.x, y: S.y }, bk).t;   // ブロックがあれば、その手前まで
-    if (isFinite(bkt)) {
+    if (!hideLines && isFinite(bkt)) {
       var bs = toS({ x: S.x, y: S.y }), be = toS({ x: S.x + bk.x * bkt, y: S.y + bk.y * bkt });
       ctx.lineCap = 'round';
       ctx.beginPath(); ctx.moveTo(bs.x, bs.y); ctx.lineTo(be.x, be.y);
       ctx.strokeStyle = 'rgba(0,0,0,.5)'; ctx.lineWidth = S.lw + 2.5; ctx.stroke();
       ctx.strokeStyle = '#22c55e'; ctx.lineWidth = S.lw; ctx.stroke();
     }
-    var pts = trace();
-    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    ctx.beginPath();
-    pts.forEach(function (q, i) { var s = toS(q); if (i) ctx.lineTo(s.x, s.y); else ctx.moveTo(s.x, s.y); });
-    ctx.strokeStyle = 'rgba(0,0,0,.5)'; ctx.lineWidth = S.lw + 2.5; ctx.stroke();
-    ctx.strokeStyle = S.color; ctx.lineWidth = S.lw; ctx.stroke();
+    if (!hideLines) {
+      var pts = trace();
+      ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.beginPath();
+      pts.forEach(function (q, i) { var s = toS(q); if (i) ctx.lineTo(s.x, s.y); else ctx.moveTo(s.x, s.y); });
+      ctx.strokeStyle = 'rgba(0,0,0,.5)'; ctx.lineWidth = S.lw + 2.5; ctx.stroke();
+      ctx.strokeStyle = S.color; ctx.lineWidth = S.lw; ctx.stroke();
+    }
 
     // 始点を選ぶ間だけ、小さな十字で位置を示す（丸は使わない）
     if (S.mode === 'start') {
       var s0 = toS({ x: S.x, y: S.y });
-      // 十字の各腕はiPhone上で約0.5cm（半分の約0.5cm＝32 CSSpx、半透明
+      // 十字の各腕はiPhone上で約0.5cm（32 CSSpx）、半透明
       ctx.strokeStyle = 'rgba(0,0,0,.3)'; ctx.lineWidth = 4;
       cross(s0, 32); ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 2; cross(s0, 32);
     }
