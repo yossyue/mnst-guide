@@ -63,6 +63,7 @@ body.full.adj #stage { bottom: calc(52px + 164px + env(safe-area-inset-bottom, 0
 .seg { display: grid; grid-template-columns: repeat(5, 1fr); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--panel); }
 .seg button { border: 0; border-radius: 0; min-height: 48px; font-weight: 500; font-size: .8125rem; }
 .seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); font-weight: 700; }
+#modeAdj[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); font-weight: 700; }
 button, .btn {
   font: inherit; font-size: .9375rem; color: var(--fg); background: var(--panel);
   border: 1px solid var(--line); border-radius: 10px; padding: 0 14px; min-height: 44px;
@@ -135,6 +136,9 @@ button:not(:disabled):active, label.btn:active { background: var(--accent); colo
       <button id="modeImg" type="button" aria-pressed="false">画像</button>
       <button id="modeBlock" type="button" aria-pressed="false">ブロック</button>
       <button id="modeFull" type="button">拡大</button>
+    </div>
+    <div class="row">
+      <button id="modeAdj" type="button" aria-pressed="false">辺を動かす</button>
     </div>
   </section>
 
@@ -369,7 +373,7 @@ button:not(:disabled):active, label.btn:active { background: var(--accent); colo
 
     // 辺を動かすつまみ（辺の外側、中央）
     var bg = css('--bg'), fr = css('--frame');
-    ((exporting || (full && !adjOn) || S.mode === 'block') ? [] : handles()).forEach(function (hd) {
+    ((exporting || !adjOn || S.mode === 'block') ? [] : handles()).forEach(function (hd) {
       var dx = hd.horiz ? 11 : 0, dy = hd.horiz ? 0 : 11;
       ctx.lineCap = 'round';
       ctx.strokeStyle = bg; ctx.lineWidth = 12;
@@ -443,7 +447,7 @@ button:not(:disabled):active, label.btn:active { background: var(--accent); colo
     ];
   }
   function hitHandle(m) {
-    var best = null, bd = (full && !adjOn) ? 0 : 30;
+    var best = null, bd = adjOn ? 30 : 0;   // 辺は「辺を動かす」をオンにした時だけ動かせる
     handles().forEach(function (hd) {
       // 辺の外側を触ったときだけつまみにする。辺の内側は始点や線の操作に使う
       var A = toS({ x: 0, y: 0 }), B = toS({ x: S.W, y: S.H });
@@ -1030,18 +1034,20 @@ button:not(:disabled):active, label.btn:active { background: var(--accent); colo
     full = on; drag = null; bdrag = null; down = false; pinch = null; ptrs = {};
     document.body.classList.toggle('full', on);
     $('fbar').hidden = !on;
-    adjOn = false; $('fAdj').setAttribute('aria-pressed', 'false');
+    setAdj(false);
     if (on) window.scrollTo(0, 0);
     resize();
   }
   $('modeFull').addEventListener('click', function () { setFull(true); });
   $('fClose').addEventListener('click', function () { setFull(false); });
-  $('fAdj').addEventListener('click', function () {
-    // 「調整」で辺のつまみを出す。指でつまみをドラッグして辺を動かす
-    adjOn = !adjOn;
-    this.setAttribute('aria-pressed', adjOn);
+  // 長方形の形はめったに変えないので、辺のつまみは「辺を動かす」（拡大画面では「調整」）をオンにした時だけ出す
+  function setAdj(on) {
+    adjOn = on; drag = null;
+    $('fAdj').setAttribute('aria-pressed', on); $('modeAdj').setAttribute('aria-pressed', on);
     resize();
-  });
+  }
+  $('fAdj').addEventListener('click', function () { setAdj(!adjOn); });
+  $('modeAdj').addEventListener('click', function () { setAdj(!adjOn); });
   $('fStart').addEventListener('click', function () { setMode('start'); });
   $('fAim').addEventListener('click', function () { setMode('aim'); });
   $('fImg').addEventListener('click', function () { setMode('img'); });
