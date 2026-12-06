@@ -63,7 +63,6 @@ body.full.adj #stage { bottom: calc(52px + 164px + env(safe-area-inset-bottom, 0
 .seg { display: grid; grid-template-columns: repeat(5, 1fr); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--panel); }
 .seg button { border: 0; border-radius: 0; min-height: 48px; font-weight: 500; font-size: .8125rem; }
 .seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); font-weight: 700; }
-#modeAdj[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); font-weight: 700; }
 button, .btn {
   font: inherit; font-size: .9375rem; color: var(--fg); background: var(--panel);
   border: 1px solid var(--line); border-radius: 10px; padding: 0 14px; min-height: 44px;
@@ -137,9 +136,6 @@ button:not(:disabled):active, label.btn:active { background: var(--accent); colo
       <button id="modeBlock" type="button" aria-pressed="false">ブロック</button>
       <button id="modeFull" type="button">拡大</button>
     </div>
-    <div class="row">
-      <button id="modeAdj" type="button" aria-pressed="false">辺を動かす</button>
-    </div>
   </section>
 
   <section class="bar">
@@ -184,7 +180,7 @@ button:not(:disabled):active, label.btn:active { background: var(--accent); colo
       </div>
     </details>
 
-    <details>
+    <details id="edgeDet">
       <summary>各辺の位置を変える</summary>
       <div class="inner">
         <div class="row"><p id="size" class="sizeLine"></p><button id="fit" type="button">画面に合わせる</button></div>
@@ -1043,11 +1039,12 @@ button:not(:disabled):active, label.btn:active { background: var(--accent); colo
   // 長方形の形はめったに変えないので、辺のつまみは「辺を動かす」（拡大画面では「調整」）をオンにした時だけ出す
   function setAdj(on) {
     adjOn = on; drag = null;
-    $('fAdj').setAttribute('aria-pressed', on); $('modeAdj').setAttribute('aria-pressed', on);
+    $('fAdj').setAttribute('aria-pressed', on); $('edgeDet').open = on;
     resize();
   }
   $('fAdj').addEventListener('click', function () { setAdj(!adjOn); });
-  $('modeAdj').addEventListener('click', function () { setAdj(!adjOn); });
+  // 「各辺の位置を変える」を開いている間だけ、辺のつまみが出て動かせる
+  $('edgeDet').addEventListener('toggle', function () { if (this.open !== adjOn) setAdj(this.open); });
   $('fStart').addEventListener('click', function () { setMode('start'); });
   $('fAim').addEventListener('click', function () { setMode('aim'); });
   $('fImg').addEventListener('click', function () { setMode('img'); });
