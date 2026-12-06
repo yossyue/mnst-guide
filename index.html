@@ -312,13 +312,8 @@ button:not(:disabled):active, label.btn:active { background: var(--accent); colo
     // 画像は入れた時の位置・大きさに固定。長方形はその上を動く窓として切り抜く
     if (img) {
       var ia = toS({ x: ip.x, y: ip.y }), ib = toS({ x: ip.x + ip.w, y: ip.y + ip.h });
-      // 長方形の外に出た部分は薄く、中はそのまま表示する
-      ctx.save(); ctx.globalAlpha = 0.35;
+      // 長方形の外も暗くせず、画像をそのまま表示する
       ctx.drawImage(img, ia.x, ia.y, ib.x - ia.x, ib.y - ia.y);
-      ctx.restore();
-      ctx.save(); ctx.beginPath(); ctx.rect(tl.x, tl.y, rw, rh); ctx.clip();
-      ctx.drawImage(img, ia.x, ia.y, ib.x - ia.x, ib.y - ia.y);
-      ctx.restore();
     }
     // ブロック(オプション): 緑の四角。長方形の外にはみ出した部分は切り取る
     if (S.blocksOn && blocks.length) {
