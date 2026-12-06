@@ -156,6 +156,10 @@ button:not(:disabled):active, label.btn:active { background: var(--accent); colo
       <button id="clearImg" type="button">画像を外す</button>
     </div>
 
+    <div class="row">
+      <button id="savePng" type="button">線と長方形を画像で保存</button>
+    </div>
+
     <div class="nf">
       <label for="ipct">画像の大きさ</label>
       <span class="in"><input id="ipct" type="number" inputmode="decimal" min="5" max="2000" step="any" value="100" disabled>%</span>
@@ -237,6 +241,7 @@ button:not(:disabled):active, label.btn:active { background: var(--accent); colo
   ];
   var S = { W: 180, H: 200, x: 0.3 * 180, y: 0.78 * 200, dx: 0.42, dy: -0.9, n: 8, lw: 1.8, mode: 'start', color: COLORS[0].v, aimed: true, blocksOn: false };
   var view = { ox: 0, oy: 0, s: 1 }, off = { x: 0, y: 0 }, img = null, imgUrl = null, ip = { x: 0, y: 0, w: 1, h: 1 };
+  var exporting = false;   // 画像として書き出す間だけtrue（つまみ・十字・選択枠は描かない）
   var blocks = [], selBlock = -1, bdrag = null, MINB = 2;   // ブロック: 内部座標（左上の壁が原点）
 
   function norm(x, y) { var l = Math.hypot(x, y); return { x: x / l, y: y / l }; }
@@ -300,10 +305,40 @@ button:not(:disabled):active, label.btn:active { background: var(--accent); colo
     draw();
   }
 
+  // 画像として保存: 画像があれば画像全体（元の大きさ）、なければ長方形を、長方形・線・ブロックごと書き出す
+  function exportPng() {
+    var x0, y0, ww, hh, target;
+    if (img) { x0 = ip.x; y0 = ip.y; ww = ip.w; hh = ip.h; target = img.width / ip.w; }
+    else { x0 = 0; y0 = 0; ww = S.W; hh = S.H; target = Math.min(4, Math.max(1, 1200 / Math.max(S.W, S.H))); }
+    var cs = view.s, oc = document.createElement('canvas');
+    oc.width = Math.max(1, Math.round(ww * target)); oc.height = Math.max(1, Math.round(hh * target));
+    var oldCtx = ctx, oldView = view;
+    ctx = oc.getContext('2d');
+    var f = target / cs;
+    ctx.setTransform(f, 0, 0, f, 0, 0);
+    view = { ox: -x0 * cs, oy: -y0 * cs, s: cs, cw: ww * cs, ch: hh * cs };
+    exporting = true;
+    try {
+      ctx.fillStyle = css('--bg') || '#fff'; ctx.fillRect(0, 0, view.cw, view.ch);
+      draw();
+    } finally { exporting = false; ctx = oldCtx; view = oldView; draw(); }
+    oc.toBlob(function (blob) {
+      if (!blob) return;
+      var file = null;
+      try { file = new File([blob], 'shiji.png', { type: 'image/png' }); } catch (e) {}
+      if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+        navigator.share({ files: [file] }).catch(function () {});   // iPhoneは共有シートから「画像を保存」
+      } else {
+        var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'shiji.png';
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
+      }
+    }, 'image/png');
+  }
   function css(n) { return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
 
   function draw() {
-    var w = cv.clientWidth, h = cv.clientHeight;
+    var w = exporting ? view.cw : cv.clientWidth, h = exporting ? view.ch : cv.clientHeight;
     ctx.clearRect(0, 0, w, h);
     var tl = toS({ x: 0, y: 0 }), br = toS({ x: S.W, y: S.H });
     var rw = br.x - tl.x, rh = br.y - tl.y;
@@ -322,7 +357,7 @@ button:not(:disabled):active, label.btn:active { background: var(--accent); colo
         var A = toS({ x: b.x, y: b.y }), B = toS({ x: b.x + b.w, y: b.y + b.h });
         ctx.fillStyle = 'rgba(34,197,94,.35)'; ctx.fillRect(A.x, A.y, B.x - A.x, B.y - A.y);
         ctx.strokeStyle = '#22c55e'; ctx.lineWidth = 2.5; ctx.strokeRect(A.x, A.y, B.x - A.x, B.y - A.y);
-        if (S.mode === 'block' && i === selBlock) {
+        if (S.mode === 'block' && i === selBlock && !exporting) {
           ctx.setLineDash([6, 4]); ctx.strokeStyle = css('--accent'); ctx.lineWidth = 2;
           ctx.strokeRect(A.x + 3, A.y + 3, B.x - A.x - 6, B.y - A.y - 6); ctx.setLineDash([]);
         }
@@ -334,7 +369,7 @@ button:not(:disabled):active, label.btn:active { background: var(--accent); colo
 
     // 辺を動かすつまみ（辺の外側、中央）
     var bg = css('--bg'), fr = css('--frame');
-    (((full && !adjOn) || S.mode === 'block') ? [] : handles()).forEach(function (hd) {
+    ((exporting || (full && !adjOn) || S.mode === 'block') ? [] : handles()).forEach(function (hd) {
       var dx = hd.horiz ? 11 : 0, dy = hd.horiz ? 0 : 11;
       ctx.lineCap = 'round';
       ctx.strokeStyle = bg; ctx.lineWidth = 12;
@@ -346,7 +381,7 @@ button:not(:disabled):active, label.btn:active { background: var(--accent); colo
     // 線: 暗い縁取りの上に色線を重ね、どんな画像の上でも見えるようにする
     // 引く向きと逆に、壁までの線を1本だけ（反射しない）緑で出す
     // 始点を選んでいる間は線を隠す（設定は残したまま。始点を決めて「線」に移ると同じ形で出る）
-    var hideLines = S.mode === 'start';
+    var hideLines = S.mode === 'start' && !exporting;
     var bk = norm(S.dx, S.dy); bk = { x: -bk.x, y: -bk.y };
     var bkt = castRay({ x: S.x, y: S.y }, bk).t;   // ブロックがあれば、その手前まで
     if (!hideLines && isFinite(bkt)) {
@@ -366,7 +401,7 @@ button:not(:disabled):active, label.btn:active { background: var(--accent); colo
     }
 
     // 始点を選ぶ間だけ、小さな十字で位置を示す（丸は使わない）
-    if (S.mode === 'start') {
+    if (S.mode === 'start' && !exporting) {
       var s0 = toS({ x: S.x, y: S.y });
       // 十字の各腕はiPhone上で約0.5cm（32 CSSpx）、半透明
       ctx.strokeStyle = 'rgba(0,0,0,.3)'; ctx.lineWidth = 4;
@@ -704,6 +739,7 @@ button:not(:disabled):active, label.btn:active { background: var(--accent); colo
   }
   ['dl', 'dr', 'dt', 'db'].forEach(edgeInput);
   $('fit').addEventListener('click', resize);
+  $('savePng').addEventListener('click', exportPng);
 
   // 長方形の大きさの保存（この端末のブラウザに残る）
   var LS_LAST = 'reflect.last', LS_SIZES = 'reflect.rects';
