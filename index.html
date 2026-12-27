@@ -104,6 +104,10 @@ summary { min-height: 44px; display: flex; align-items: center; padding: 0 14px;
 .inner .ctl { padding: 4px 0; border: 0; background: transparent; }
 .chk { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: .9375rem; }
 .chk input { width: 20px; height: 20px; accent-color: var(--accent); }
+.grp { display: flex; flex-direction: column; gap: 4px; margin-top: 10px; padding: 8px; border: 1px solid var(--line); border-radius: 12px; }
+.ghead { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ghead .gname { flex: 1; min-width: 80px; min-height: 40px; font: inherit; font-size: 1rem; font-weight: 700; color: var(--fg); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 0 8px; }
+.ghead button { min-height: 40px; }
 .brow { display: flex; flex-direction: column; gap: 8px; padding: 10px 8px; border-top: 1px solid var(--line); border-radius: 8px; }
 .brow.sel { background: var(--bg); box-shadow: inset 0 0 0 2px var(--accent); }
 .bhead { display: flex; align-items: center; justify-content: space-between; font-weight: 500; }
@@ -190,7 +194,10 @@ button:not(:disabled):active, label.btn:active { background: var(--accent); colo
       <summary>ブロック（オプション）</summary>
       <div class="inner">
         <label class="chk"><input id="blkOn" type="checkbox">ブロックを使う</label>
-        <button id="addBlock" type="button">ブロックを追加</button>
+        <div class="row">
+          <button id="addBlock" type="button">ブロックを追加</button>
+          <button id="addGroup" type="button">グループを追加</button>
+        </div>
         <div id="blocks"></div>
       </div>
     </details>
@@ -285,6 +292,8 @@ button:not(:disabled):active, label.btn:active { background: var(--accent); colo
   var S = { W: 180, H: 200, x: 0.3 * 180, y: 0.78 * 200, dx: 0.42, dy: -0.9, n: 8, lw: 1.8, mode: 'start', color: COLORS[0].v, aimed: true, blocksOn: false };
   var view = { ox: 0, oy: 0, s: 1 }, off = { x: 0, y: 0 }, img = null, imgUrl = null, ip = { x: 0, y: 0, w: 1, h: 1 };
   var exporting = false;   // 画像として書き出す間だけtrue（つまみ・十字・選択枠は描かない）
+  var groups = [{ name: 'A', on: true }], selGroup = 0;   // ブロックのまとまり（フォルダ）。各ブロックは b.g でどのグループかを持つ
+  function blkOn(b) { var g = groups[b.g || 0]; return b.on !== false && (!g || g.on !== false); }
   var blocks = [], selBlock = -1, bdrag = null, MINB = 2;   // ブロック: 内部座標（左上の壁が原点）
 
   function norm(x, y) { var l = Math.hypot(x, y); return { x: x / l, y: y / l }; }
@@ -298,7 +307,7 @@ button:not(:disabled):active, label.btn:active { background: var(--accent); colo
     var t = Math.min(tx, ty);
     var ax = Math.abs(tx - ty) < 1e-9 ? 'xy' : (tx < ty ? 'x' : 'y');
     if (S.blocksOn) blocks.forEach(function (b) {
-      if (b.on === false) return;   // ブロックごとのオフ
+      if (!blkOn(b)) return;   // ブロック・グループごとのオフ
       // 始点がブロックの中にあるときは、そのブロックを無視する
       if (p.x > b.x + 1e-9 && p.x < b.x + b.w - 1e-9 && p.y > b.y + 1e-9 && p.y < b.y + b.h - 1e-9) return;
       var x1, x2, y1, y2, a, c;
@@ -399,7 +408,7 @@ button:not(:disabled):active, label.btn:active { background: var(--accent); colo
       ctx.save(); ctx.beginPath(); ctx.rect(tl.x, tl.y, rw, rh); ctx.clip();
       blocks.forEach(function (b, i) {
         var A = toS({ x: b.x, y: b.y }), B = toS({ x: b.x + b.w, y: b.y + b.h });
-        if (b.on === false) {   // オフのブロックは、点線の薄い枠だけ（書き出しでは描かない）
+        if (!blkOn(b)) {   // オフのブロックは、点線の薄い枠だけ（書き出しでは描かない）
           if (!exporting) { ctx.setLineDash([4, 4]); ctx.strokeStyle = 'rgba(34,197,94,.5)'; ctx.lineWidth = 1.5; ctx.strokeRect(A.x, A.y, B.x - A.x, B.y - A.y); ctx.setLineDash([]); }
           return;
         }
@@ -615,53 +624,89 @@ button:not(:disabled):active, label.btn:active { background: var(--accent); colo
     return true;
   }
   function markSel() {
-    Array.prototype.forEach.call($('blocks').children, function (row, i) { row.classList.toggle('sel', i === selBlock); });
+    Array.prototype.forEach.call($('blocks').querySelectorAll('.brow'), function (row) { row.classList.toggle('sel', +row.getAttribute('data-bi') === selBlock); });
+  }
+  function nextGroupName() {
+    for (var c = 65; c < 91; c++) {
+      var n = String.fromCharCode(c);
+      if (!groups.some(function (g) { return g.name === n; })) return n;
+    }
+    return 'G' + (groups.length + 1);
   }
   function renderBlocks() {
     var box = $('blocks');
     box.textContent = '';
-    if (!blocks.length) {
-      var p = document.createElement('p'); p.className = 'empty';
-      p.textContent = '「ブロックを追加」で、長方形の中に置けます'; box.appendChild(p); return;
-    }
-    blocks.forEach(function (b, i) {
-      var row = document.createElement('div'); row.className = 'brow';
-      var head = document.createElement('div'); head.className = 'bhead';
-      var title = document.createElement('span'); title.textContent = 'ブロック' + (i + 1);
-      var del = document.createElement('button'); del.type = 'button'; del.textContent = '削除';
-      del.addEventListener('click', function () {
-        blocks.splice(i, 1);
-        selBlock = blocks.length ? Math.min(selBlock, blocks.length - 1) : -1;
-        renderBlocks(); draw();
+    groups.forEach(function (g, gi) {
+      var sec = document.createElement('div'); sec.className = 'grp';
+      var gh = document.createElement('div'); gh.className = 'ghead';
+      var nm = document.createElement('input'); nm.type = 'text'; nm.className = 'gname'; nm.maxLength = 20; nm.value = g.name;
+      nm.setAttribute('aria-label', 'グループの名前');
+      nm.addEventListener('input', function () { g.name = nm.value.slice(0, 20); saveLast(); });
+      var gl = document.createElement('label'); gl.className = 'chk';
+      var gc = document.createElement('input'); gc.type = 'checkbox'; gc.checked = g.on !== false;
+      gc.setAttribute('aria-label', 'グループ' + g.name + 'をオンにする');
+      gc.addEventListener('change', function () { g.on = gc.checked; draw(); saveLast(); });
+      gl.appendChild(gc); gl.appendChild(document.createTextNode('オン'));
+      var ab = document.createElement('button'); ab.type = 'button'; ab.textContent = '＋ブロック';
+      ab.addEventListener('click', function () { S.blocksOn = true; $('blkOn').checked = true; selGroup = gi; addBlock(gi); });
+      var dg = document.createElement('button'); dg.type = 'button'; dg.textContent = '削除';
+      if (groups.length < 2) { dg.disabled = true; dg.title = '最後のグループは削除できません'; }
+      dg.addEventListener('click', function () {
+        var has = blocks.some(function (b) { return (b.g || 0) === gi; });
+        if (has && !confirm('グループ「' + g.name + '」と、中のブロックを削除しますか？')) return;
+        blocks = blocks.filter(function (b) { return (b.g || 0) !== gi; });
+        blocks.forEach(function (b) { if ((b.g || 0) > gi) b.g--; });
+        groups.splice(gi, 1); selGroup = 0; selBlock = -1;
+        renderBlocks(); draw(); saveLast();
       });
-      var onl = document.createElement('label'); onl.className = 'chk';
-      var onc = document.createElement('input'); onc.type = 'checkbox'; onc.checked = b.on !== false;
-      onc.setAttribute('aria-label', 'ブロック' + (i + 1) + 'をオンにする');
-      onc.addEventListener('change', function () { b.on = onc.checked; draw(); saveLast(); });
-      onl.appendChild(onc); onl.appendChild(document.createTextNode('オン'));
-      head.appendChild(title); head.appendChild(onl); head.appendChild(del); row.appendChild(head);
-      var grid = document.createElement('div'); grid.className = 'bgrid';
-      [['l', '左'], ['t', '上'], ['r', '右'], ['b', '下']].forEach(function (kk) {
-        var lab = document.createElement('label'); lab.appendChild(document.createTextNode(kk[1]));
-        var inp = document.createElement('input'); inp.type = 'number'; inp.step = 'any'; inp.inputMode = 'decimal';
-        inp.setAttribute('data-i', i); inp.setAttribute('data-k', kk[0]);
-        inp.setAttribute('aria-label', 'ブロック' + (i + 1) + 'の' + kk[1]);
-        inp.addEventListener('input', function () {
-          var v = parseFloat(inp.value);
-          if (isFinite(v)) setBlockEdge(i, kk[0], v);
+      gh.appendChild(nm); gh.appendChild(gl); gh.appendChild(ab); gh.appendChild(dg); sec.appendChild(gh);
+      sec.addEventListener('focusin', function () { selGroup = gi; });
+      var n = 0;
+      blocks.forEach(function (b, i) {
+        if ((b.g || 0) !== gi) return;
+        n++;
+        var row = document.createElement('div'); row.className = 'brow'; row.setAttribute('data-bi', i);
+        var head = document.createElement('div'); head.className = 'bhead';
+        var title = document.createElement('span'); title.textContent = 'ブロック' + n;
+        var del = document.createElement('button'); del.type = 'button'; del.textContent = '削除';
+        del.addEventListener('click', function () {
+          blocks.splice(i, 1);
+          selBlock = blocks.length ? Math.min(selBlock, blocks.length - 1) : -1;
+          renderBlocks(); draw(); saveLast();
         });
-        inp.addEventListener('change', function () { syncBlocks(); });
-        lab.appendChild(inp); grid.appendChild(lab);
+        var onl = document.createElement('label'); onl.className = 'chk';
+        var onc = document.createElement('input'); onc.type = 'checkbox'; onc.checked = b.on !== false;
+        onc.setAttribute('aria-label', g.name + 'のブロック' + n + 'をオンにする');
+        onc.addEventListener('change', function () { b.on = onc.checked; draw(); saveLast(); });
+        onl.appendChild(onc); onl.appendChild(document.createTextNode('オン'));
+        head.appendChild(title); head.appendChild(onl); head.appendChild(del); row.appendChild(head);
+        var grid = document.createElement('div'); grid.className = 'bgrid';
+        [['l', '左'], ['t', '上'], ['r', '右'], ['b', '下']].forEach(function (kk) {
+          var lab = document.createElement('label'); lab.appendChild(document.createTextNode(kk[1]));
+          var inp = document.createElement('input'); inp.type = 'number'; inp.step = 'any'; inp.inputMode = 'decimal';
+          inp.setAttribute('data-i', i); inp.setAttribute('data-k', kk[0]);
+          inp.setAttribute('aria-label', g.name + 'のブロック' + n + 'の' + kk[1]);
+          inp.addEventListener('input', function () {
+            var v = parseFloat(inp.value);
+            if (isFinite(v)) setBlockEdge(i, kk[0], v);
+          });
+          inp.addEventListener('change', function () { syncBlocks(); });
+          lab.appendChild(inp); grid.appendChild(lab);
+        });
+        row.appendChild(grid);
+        row.addEventListener('focusin', function () { selBlock = i; selGroup = gi; markSel(); draw(); });
+        sec.appendChild(row);
       });
-      row.appendChild(grid);
-      row.addEventListener('focusin', function () { selBlock = i; markSel(); draw(); });
-      box.appendChild(row);
+      if (!n) { var p = document.createElement('p'); p.className = 'empty'; p.textContent = 'ブロックはまだありません'; sec.appendChild(p); }
+      box.appendChild(sec);
     });
     markSel(); syncBlocks();
   }
-  function addBlock() {
+  function addBlock(gi) {
+    if (gi === undefined) gi = selGroup;
+    if (gi >= groups.length) gi = 0;
     var n = blocks.length, w = S.W * 0.3, h = S.H * 0.12;
-    blocks.push({ x: (S.W - w) / 2, y: Math.min(S.H - h, n * S.H * 0.2), w: w, h: h, on: true });   // 1つ目は上の壁にくっつけて置く
+    blocks.push({ x: (S.W - w) / 2, y: Math.min(S.H - h, n * S.H * 0.2), w: w, h: h, on: true, g: gi });   // 1つ目は上の壁にくっつけて置く
     selBlock = blocks.length - 1;
     renderBlocks(); draw();
   }
@@ -762,6 +807,12 @@ button:not(:disabled):active, label.btn:active { background: var(--accent); colo
     if (!S.blocksOn && S.mode === 'block') setMode('aim'); else draw();
   });
   $('addBlock').addEventListener('click', function () { S.blocksOn = true; $('blkOn').checked = true; addBlock(); });
+  $('addGroup').addEventListener('click', function () {
+    if (groups.length >= 20) return;
+    groups.push({ name: nextGroupName(), on: true }); selGroup = groups.length - 1;
+    S.blocksOn = true; $('blkOn').checked = true;
+    renderBlocks(); saveLast();
+  });
   $('bounces').addEventListener('input', function (e) {
     var v = parseInt(e.target.value, 10);
     if (!(v >= 1)) return;
@@ -817,13 +868,20 @@ button:not(:disabled):active, label.btn:active { background: var(--accent); colo
   var lastJson = '';
   // 最後の状態（大きさとブロック）。ブロックは長方形の左上を原点にした座標で持つ
   function lastState() {
-    return { w: S.W, h: S.H, bl: { on: S.blocksOn, b: blocks.map(function (b) { return { x: r1(b.x), y: r1(b.y), w: r1(b.w), h: r1(b.h), on: b.on !== false }; }) } };
+    return { w: S.W, h: S.H, bl: { on: S.blocksOn, g: curGroups(), b: blocks.map(function (b) { return { x: r1(b.x), y: r1(b.y), w: r1(b.w), h: r1(b.h), on: b.on !== false, g: b.g || 0 }; }) } };
+  }
+  // グループは {n:名前, on:オン} で保存し、読み込むときに {name, on} へ戻す。無ければAだけの1グループ
+  function curGroups() { return groups.map(function (g) { return { n: g.name, on: g.on !== false }; }); }
+  function validGroups(a) {
+    var out = Array.isArray(a) ? a.slice(0, 20).filter(function (q) { return q && typeof q.n === 'string'; }).map(function (q) { return { name: q.n.slice(0, 20), on: q.on !== false }; }) : [];
+    return out.length ? out : [{ name: 'A', on: true }];
   }
   function validBl(o) {
     return o && Array.isArray(o.b) && o.b.length <= 20 && o.b.every(function (q) { return q && isFinite(q.x) && isFinite(q.y) && q.w >= MINB && q.h >= MINB; });
   }
   function restoreBlocks(o) {
-    blocks = o.b.map(function (q) { return { x: q.x, y: q.y, w: q.w, h: q.h, on: q.on !== false }; });
+    groups = validGroups(o.g); selGroup = 0;
+    blocks = o.b.map(function (q) { return { x: q.x, y: q.y, w: q.w, h: q.h, on: q.on !== false, g: q.g >= 0 && q.g < groups.length ? q.g : 0 }; });
     S.blocksOn = !!o.on && blocks.length > 0; $('blkOn').checked = S.blocksOn; selBlock = -1;
   }
   function saveLast() {
@@ -857,7 +915,7 @@ button:not(:disabled):active, label.btn:active { background: var(--accent); colo
     if (!canApply(z)) return;
     var al = viewToAbs('l', z.l), ar = viewToAbs('r', z.r), at = viewToAbs('t', z.t), ab = viewToAbs('b', z.b);
     var bk = Array.isArray(z.bk) ? z.bk.map(function (q) {   // セットで保存したブロック（適用前の絶対座標に直しておく）
-      return { l: viewToAbs('l', q.l), t: viewToAbs('t', q.t), r: viewToAbs('r', q.r), b: viewToAbs('b', q.b), on: q.on !== false };
+      return { l: viewToAbs('l', q.l), t: viewToAbs('t', q.t), r: viewToAbs('r', q.r), b: viewToAbs('b', q.b), on: q.on !== false, g: q.g };
     }) : null;
     var sAx = S.x + off.x, sAy = S.y + off.y, iAx = ip.x + off.x, iAy = ip.y + off.y, oox = off.x, ooy = off.y;
     off.x = al; off.y = at; S.W = ar - al; S.H = ab - at;
@@ -865,7 +923,8 @@ button:not(:disabled):active, label.btn:active { background: var(--accent); colo
     S.x = Math.min(S.W - 0.5, Math.max(0.5, sAx - al));
     S.y = Math.min(S.H - 0.5, Math.max(0.5, sAy - at));
     if (bk) {
-      blocks = bk.map(function (q) { return { x: q.l - al, y: q.t - at, w: q.r - q.l, h: q.b - q.t, on: q.on }; });
+      groups = validGroups(z.gr); selGroup = 0;
+      blocks = bk.map(function (q) { return { x: q.l - al, y: q.t - at, w: q.r - q.l, h: q.b - q.t, on: q.on, g: q.g >= 0 && q.g < groups.length ? q.g : 0 }; });
       S.blocksOn = blocks.length > 0; $('blkOn').checked = S.blocksOn;
       selBlock = blocks.length ? 0 : -1;
       if (!S.blocksOn && S.mode === 'block') setMode('aim');
@@ -886,7 +945,7 @@ button:not(:disabled):active, label.btn:active { background: var(--accent); colo
       var nm = document.createElement('b'); nm.className = 'sname' + (z.name ? '' : ' noname');
       nm.textContent = z.name || '名前なし';
       var sub = document.createElement('small');
-      sub.textContent = (z.iw ? '画像' + z.iw + '×' + z.ih + '  ' : '') + '左 ' + r1(z.l) + ' 上 ' + r1(z.t) + ' 右 ' + r1(z.r) + ' 下 ' + r1(z.b) + (z.bk && z.bk.length ? '  ブロック' + z.bk.length + '個（オン' + z.bk.filter(function (q) { return q.on !== false; }).length + '）' : '');
+      sub.textContent = (z.iw ? '画像' + z.iw + '×' + z.ih + '  ' : '') + '左 ' + r1(z.l) + ' 上 ' + r1(z.t) + ' 右 ' + r1(z.r) + ' 下 ' + r1(z.b) + (z.bk && z.bk.length ? '  ブロック' + z.bk.length + '個（オン' + z.bk.filter(function (q) { var g = validGroups(z.gr)[q.g || 0]; return q.on !== false && (!g || g.on); }).length + '）' + (z.gr && z.gr.length > 1 ? '  グループ' + z.gr.map(function (g) { return g.n; }).join('・') : '') : '');
       t.appendChild(nm); t.appendChild(sub);
       var rn = document.createElement('button'); rn.type = 'button'; rn.textContent = '名前';
       rn.addEventListener('click', function () {
@@ -921,7 +980,7 @@ button:not(:disabled):active, label.btn:active { background: var(--accent); colo
   function curBlocks() {
     return blocks.map(function (b) {
       return {
-        on: b.on !== false,
+        on: b.on !== false, g: b.g || 0,
         l: r1(absToView('l', b.x + off.x)), t: r1(absToView('t', b.y + off.y)),
         r: r1(absToView('r', b.x + b.w + off.x)), b: r1(absToView('b', b.y + b.h + off.y))
       };
@@ -931,7 +990,7 @@ button:not(:disabled):active, label.btn:active { background: var(--accent); colo
     var z0 = {
       l: r1(getEdge('l')), t: r1(getEdge('t')), r: r1(getEdge('r')), b: r1(getEdge('b')),
       iw: img ? img.width : 0, ih: img ? img.height : 0,
-      bk: curBlocks(),
+      bk: curBlocks(), gr: curGroups(),
       name: ($('saveName').value || '').trim().slice(0, 30)
     };
     var prev = sizes.filter(function (z) { return sameRect(z, z0); })[0];
@@ -970,10 +1029,11 @@ button:not(:disabled):active, label.btn:active { background: var(--accent); colo
   document.addEventListener('visibilitychange', function () { if (document.hidden) flushDb(); });
   function sameRect(a, b) {
     return a.l === b.l && a.t === b.t && a.r === b.r && a.b === b.b && a.iw === b.iw && a.ih === b.ih &&
-      JSON.stringify(a.bk || []) === JSON.stringify(b.bk || []);
+      JSON.stringify(a.bk || []) === JSON.stringify(b.bk || []) && JSON.stringify(a.gr || []) === JSON.stringify(b.gr || []);
   }
+  function curGroupsOf(a) { return validGroups(a).map(function (g) { return { n: g.name, on: g.on }; }); }
   function validBk(a) {
-    return Array.isArray(a) ? a.filter(validRect).slice(0, 20).map(function (q) { return { l: q.l, t: q.t, r: q.r, b: q.b, on: q.on !== false }; }) : [];
+    return Array.isArray(a) ? a.filter(validRect).slice(0, 20).map(function (q) { return { l: q.l, t: q.t, r: q.r, b: q.b, on: q.on !== false, g: q.g >= 0 ? q.g | 0 : 0 }; }) : [];
   }
   function mergeRects(a, b) {
     var out = [];
@@ -982,7 +1042,7 @@ button:not(:disabled):active, label.btn:active { background: var(--accent); colo
       var ex = out.filter(function (q) { return sameRect(q, z); })[0];
       if (ex) { if (!ex.name && z.name) ex.name = String(z.name).slice(0, 30); return; }
       var o = { l: z.l, t: z.t, r: z.r, b: z.b, iw: z.iw || 0, ih: z.ih || 0, name: typeof z.name === 'string' ? z.name.slice(0, 30) : '' };
-      if (Array.isArray(z.bk)) o.bk = validBk(z.bk);   // ブロックなしの旧データには付けない（適用してもブロックは変えない）
+      if (Array.isArray(z.bk)) { o.bk = validBk(z.bk); if (Array.isArray(z.gr)) o.gr = curGroupsOf(z.gr); }   // ブロックなしの旧データには付けない（適用してもブロックは変えない）
       out.push(o);
     });
     return out.slice(0, 10);
