@@ -181,7 +181,6 @@ button:not(:disabled):active, label.btn:active { background: var(--accent); colo
 
     <div class="row">
       <label class="btn" for="file"><input id="file" class="sr" type="file" accept="image/*" multiple>画像を入れる</label>
-      <button id="clearImg" type="button">画像を外す</button>
     </div>
 
     <div class="row">
@@ -1280,12 +1279,6 @@ button:not(:disabled):active, label.btn:active { background: var(--accent); colo
     im.onerror = function () { URL.revokeObjectURL(url); };
     im.src = url;
     e.target.value = '';
-  });
-  $('clearImg').addEventListener('click', function () {
-    img = null; $('ipct').disabled = true; $('ipctR').disabled = true;
-    blocks.forEach(function (b) { delete b.v; });
-    $('lwBox').hidden = true; S.lw = 1.8; $('lw').value = 1.8;   // 画像を外すと線の太さは1.8pxに固定して、設定は隠す
-    renderBlocks(); syncLen(); renderSizes(); draw();
   });
 
   // 画像の拡大縮小は画像の中心を基準にする
