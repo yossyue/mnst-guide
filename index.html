@@ -298,6 +298,7 @@ button:not(:disabled):active, label.btn:active { background: var(--accent); colo
     var t = Math.min(tx, ty);
     var ax = Math.abs(tx - ty) < 1e-9 ? 'xy' : (tx < ty ? 'x' : 'y');
     if (S.blocksOn) blocks.forEach(function (b) {
+      if (b.on === false) return;   // ブロックごとのオフ
       // 始点がブロックの中にあるときは、そのブロックを無視する
       if (p.x > b.x + 1e-9 && p.x < b.x + b.w - 1e-9 && p.y > b.y + 1e-9 && p.y < b.y + b.h - 1e-9) return;
       var x1, x2, y1, y2, a, c;
@@ -398,6 +399,10 @@ button:not(:disabled):active, label.btn:active { background: var(--accent); colo
       ctx.save(); ctx.beginPath(); ctx.rect(tl.x, tl.y, rw, rh); ctx.clip();
       blocks.forEach(function (b, i) {
         var A = toS({ x: b.x, y: b.y }), B = toS({ x: b.x + b.w, y: b.y + b.h });
+        if (b.on === false) {   // オフのブロックは、点線の薄い枠だけ（書き出しでは描かない）
+          if (!exporting) { ctx.setLineDash([4, 4]); ctx.strokeStyle = 'rgba(34,197,94,.5)'; ctx.lineWidth = 1.5; ctx.strokeRect(A.x, A.y, B.x - A.x, B.y - A.y); ctx.setLineDash([]); }
+          return;
+        }
         ctx.fillStyle = 'rgba(34,197,94,.35)'; ctx.fillRect(A.x, A.y, B.x - A.x, B.y - A.y);
         ctx.strokeStyle = '#22c55e'; ctx.lineWidth = 2.5; ctx.strokeRect(A.x, A.y, B.x - A.x, B.y - A.y);
         if (S.mode === 'block' && i === selBlock && !exporting) {
@@ -629,7 +634,12 @@ button:not(:disabled):active, label.btn:active { background: var(--accent); colo
         selBlock = blocks.length ? Math.min(selBlock, blocks.length - 1) : -1;
         renderBlocks(); draw();
       });
-      head.appendChild(title); head.appendChild(del); row.appendChild(head);
+      var onl = document.createElement('label'); onl.className = 'chk';
+      var onc = document.createElement('input'); onc.type = 'checkbox'; onc.checked = b.on !== false;
+      onc.setAttribute('aria-label', 'ブロック' + (i + 1) + 'をオンにする');
+      onc.addEventListener('change', function () { b.on = onc.checked; draw(); saveLast(); });
+      onl.appendChild(onc); onl.appendChild(document.createTextNode('オン'));
+      head.appendChild(title); head.appendChild(onl); head.appendChild(del); row.appendChild(head);
       var grid = document.createElement('div'); grid.className = 'bgrid';
       [['l', '左'], ['t', '上'], ['r', '右'], ['b', '下']].forEach(function (kk) {
         var lab = document.createElement('label'); lab.appendChild(document.createTextNode(kk[1]));
@@ -651,7 +661,7 @@ button:not(:disabled):active, label.btn:active { background: var(--accent); colo
   }
   function addBlock() {
     var n = blocks.length, w = S.W * 0.3, h = S.H * 0.12;
-    blocks.push({ x: (S.W - w) / 2, y: Math.min(S.H - h, n * S.H * 0.2), w: w, h: h });   // 1つ目は上の壁にくっつけて置く
+    blocks.push({ x: (S.W - w) / 2, y: Math.min(S.H - h, n * S.H * 0.2), w: w, h: h, on: true });   // 1つ目は上の壁にくっつけて置く
     selBlock = blocks.length - 1;
     renderBlocks(); draw();
   }
@@ -807,13 +817,13 @@ button:not(:disabled):active, label.btn:active { background: var(--accent); colo
   var lastJson = '';
   // 最後の状態（大きさとブロック）。ブロックは長方形の左上を原点にした座標で持つ
   function lastState() {
-    return { w: S.W, h: S.H, bl: { on: S.blocksOn, b: blocks.map(function (b) { return { x: r1(b.x), y: r1(b.y), w: r1(b.w), h: r1(b.h) }; }) } };
+    return { w: S.W, h: S.H, bl: { on: S.blocksOn, b: blocks.map(function (b) { return { x: r1(b.x), y: r1(b.y), w: r1(b.w), h: r1(b.h), on: b.on !== false }; }) } };
   }
   function validBl(o) {
     return o && Array.isArray(o.b) && o.b.length <= 20 && o.b.every(function (q) { return q && isFinite(q.x) && isFinite(q.y) && q.w >= MINB && q.h >= MINB; });
   }
   function restoreBlocks(o) {
-    blocks = o.b.map(function (q) { return { x: q.x, y: q.y, w: q.w, h: q.h }; });
+    blocks = o.b.map(function (q) { return { x: q.x, y: q.y, w: q.w, h: q.h, on: q.on !== false }; });
     S.blocksOn = !!o.on && blocks.length > 0; $('blkOn').checked = S.blocksOn; selBlock = -1;
   }
   function saveLast() {
@@ -847,7 +857,7 @@ button:not(:disabled):active, label.btn:active { background: var(--accent); colo
     if (!canApply(z)) return;
     var al = viewToAbs('l', z.l), ar = viewToAbs('r', z.r), at = viewToAbs('t', z.t), ab = viewToAbs('b', z.b);
     var bk = Array.isArray(z.bk) ? z.bk.map(function (q) {   // セットで保存したブロック（適用前の絶対座標に直しておく）
-      return { l: viewToAbs('l', q.l), t: viewToAbs('t', q.t), r: viewToAbs('r', q.r), b: viewToAbs('b', q.b) };
+      return { l: viewToAbs('l', q.l), t: viewToAbs('t', q.t), r: viewToAbs('r', q.r), b: viewToAbs('b', q.b), on: q.on !== false };
     }) : null;
     var sAx = S.x + off.x, sAy = S.y + off.y, iAx = ip.x + off.x, iAy = ip.y + off.y, oox = off.x, ooy = off.y;
     off.x = al; off.y = at; S.W = ar - al; S.H = ab - at;
@@ -855,7 +865,7 @@ button:not(:disabled):active, label.btn:active { background: var(--accent); colo
     S.x = Math.min(S.W - 0.5, Math.max(0.5, sAx - al));
     S.y = Math.min(S.H - 0.5, Math.max(0.5, sAy - at));
     if (bk) {
-      blocks = bk.map(function (q) { return { x: q.l - al, y: q.t - at, w: q.r - q.l, h: q.b - q.t }; });
+      blocks = bk.map(function (q) { return { x: q.l - al, y: q.t - at, w: q.r - q.l, h: q.b - q.t, on: q.on }; });
       S.blocksOn = blocks.length > 0; $('blkOn').checked = S.blocksOn;
       selBlock = blocks.length ? 0 : -1;
       if (!S.blocksOn && S.mode === 'block') setMode('aim');
@@ -876,7 +886,7 @@ button:not(:disabled):active, label.btn:active { background: var(--accent); colo
       var nm = document.createElement('b'); nm.className = 'sname' + (z.name ? '' : ' noname');
       nm.textContent = z.name || '名前なし';
       var sub = document.createElement('small');
-      sub.textContent = (z.iw ? '画像' + z.iw + '×' + z.ih + '  ' : '') + '左 ' + r1(z.l) + ' 上 ' + r1(z.t) + ' 右 ' + r1(z.r) + ' 下 ' + r1(z.b) + (z.bk && z.bk.length ? '  ブロック' + z.bk.length + '個' : '');
+      sub.textContent = (z.iw ? '画像' + z.iw + '×' + z.ih + '  ' : '') + '左 ' + r1(z.l) + ' 上 ' + r1(z.t) + ' 右 ' + r1(z.r) + ' 下 ' + r1(z.b) + (z.bk && z.bk.length ? '  ブロック' + z.bk.length + '個（オン' + z.bk.filter(function (q) { return q.on !== false; }).length + '）' : '');
       t.appendChild(nm); t.appendChild(sub);
       var rn = document.createElement('button'); rn.type = 'button'; rn.textContent = '名前';
       rn.addEventListener('click', function () {
@@ -907,11 +917,11 @@ button:not(:disabled):active, label.btn:active { background: var(--accent); colo
       row.appendChild(t); row.appendChild(a); row.appendChild(rn); row.appendChild(d); box.appendChild(row);
     });
   }
-  // 今のブロックを、長方形と同じ座標系（画像があれば画像内px）で返す。使っていなければ空
+  // 今のブロックを全部、長方形と同じ座標（画像があれば画像内px）と、ブロックごとのオン・オフつきで返す
   function curBlocks() {
-    if (!S.blocksOn) return [];
     return blocks.map(function (b) {
       return {
+        on: b.on !== false,
         l: r1(absToView('l', b.x + off.x)), t: r1(absToView('t', b.y + off.y)),
         r: r1(absToView('r', b.x + b.w + off.x)), b: r1(absToView('b', b.y + b.h + off.y))
       };
@@ -963,7 +973,7 @@ button:not(:disabled):active, label.btn:active { background: var(--accent); colo
       JSON.stringify(a.bk || []) === JSON.stringify(b.bk || []);
   }
   function validBk(a) {
-    return Array.isArray(a) ? a.filter(validRect).slice(0, 20).map(function (q) { return { l: q.l, t: q.t, r: q.r, b: q.b }; }) : [];
+    return Array.isArray(a) ? a.filter(validRect).slice(0, 20).map(function (q) { return { l: q.l, t: q.t, r: q.r, b: q.b, on: q.on !== false }; }) : [];
   }
   function mergeRects(a, b) {
     var out = [];
