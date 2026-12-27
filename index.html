@@ -580,19 +580,34 @@ button:not(:disabled):active, label.btn:active { background: var(--accent); colo
       var b = blocks[+el.getAttribute('data-i')];
       if (!b) return;
       var k = el.getAttribute('data-k');
+      if (b.pend && b.pend[k] !== undefined) { el.value = b.pend[k]; return; }   // まだ反映できていない入力は、そのまま見せる
       var a = k === 'l' ? b.x + off.x : k === 'r' ? b.x + b.w + off.x : k === 't' ? b.y + off.y : b.y + b.h + off.y;
       el.value = r1(absToView(k, a));
     });
   }
+  // 順番に関係なく入れられるように: 逆転して入らない値は預かっておき、反対側の辺が動いたときにもう一度試す
   function setBlockEdge(i, k, v) {
     var b = blocks[i];
     if (!b) return;
-    var loc = viewToAbs(k, v) - ((k === 'l' || k === 'r') ? off.x : off.y);
-    if (k === 'l') { if (b.x + b.w - loc < MINB) return; b.w = b.x + b.w - loc; b.x = loc; }
-    else if (k === 'r') { if (loc - b.x < MINB) return; b.w = loc - b.x; }
-    else if (k === 't') { if (b.y + b.h - loc < MINB) return; b.h = b.y + b.h - loc; b.y = loc; }
-    else { if (loc - b.y < MINB) return; b.h = loc - b.y; }
+    if (applyBlockEdge(b, k, v)) {
+      if (b.pend) delete b.pend[k];
+      var again = true;
+      while (again && b.pend) {
+        again = false;
+        Object.keys(b.pend).forEach(function (pk) {
+          if (applyBlockEdge(b, pk, b.pend[pk])) { delete b.pend[pk]; again = true; }
+        });
+      }
+    } else { (b.pend = b.pend || {})[k] = v; }
     draw();
+  }
+  function applyBlockEdge(b, k, v) {
+    var loc = viewToAbs(k, v) - ((k === 'l' || k === 'r') ? off.x : off.y);
+    if (k === 'l') { if (b.x + b.w - loc < MINB) return false; b.w = b.x + b.w - loc; b.x = loc; }
+    else if (k === 'r') { if (loc - b.x < MINB) return false; b.w = loc - b.x; }
+    else if (k === 't') { if (b.y + b.h - loc < MINB) return false; b.h = b.y + b.h - loc; b.y = loc; }
+    else { if (loc - b.y < MINB) return false; b.h = loc - b.y; }
+    return true;
   }
   function markSel() {
     Array.prototype.forEach.call($('blocks').children, function (row, i) { row.classList.toggle('sel', i === selBlock); });
