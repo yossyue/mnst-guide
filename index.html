@@ -805,13 +805,28 @@ button:not(:disabled):active, label.btn:active { background: var(--accent); colo
   function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
   function validSize(o) { return o && o.w >= 10 && o.w <= 10000 && o.h >= 10 && o.h <= 10000; }
   var lastJson = '';
+  // 最後の状態（大きさとブロック）。ブロックは長方形の左上を原点にした座標で持つ
+  function lastState() {
+    return { w: S.W, h: S.H, bl: { on: S.blocksOn, b: blocks.map(function (b) { return { x: r1(b.x), y: r1(b.y), w: r1(b.w), h: r1(b.h) }; }) } };
+  }
+  function validBl(o) {
+    return o && Array.isArray(o.b) && o.b.length <= 20 && o.b.every(function (q) { return q && isFinite(q.x) && isFinite(q.y) && q.w >= MINB && q.h >= MINB; });
+  }
+  function restoreBlocks(o) {
+    blocks = o.b.map(function (q) { return { x: q.x, y: q.y, w: q.w, h: q.h }; });
+    S.blocksOn = !!o.on && blocks.length > 0; $('blkOn').checked = S.blocksOn; selBlock = -1;
+  }
   function saveLast() {
-    lsSet(LS_LAST, { w: S.W, h: S.H });
-    var j = S.W + 'x' + S.H;
+    var ls = lastState();
+    lsSet(LS_LAST, ls);
+    var j = JSON.stringify(ls);
     if (j !== lastJson) { lastJson = j; queueDb(); }   // 変わったときだけデータベースへも保存
   }
   var last0 = lsGet(LS_LAST);
-  if (validSize(last0)) { S.W = last0.w; S.H = last0.h; S.x = S.W * 0.3; S.y = S.H * 0.78; }
+  if (validSize(last0)) {
+    S.W = last0.w; S.H = last0.h; S.x = S.W * 0.3; S.y = S.H * 0.78;
+    if (validBl(last0.bl)) restoreBlocks(last0.bl);   // ブロックも前回の形で戻す
+  }
   var sizes = lsGet(LS_SIZES);
   function validRect(o) {
     return o && isFinite(o.l) && isFinite(o.t) && isFinite(o.r) && isFinite(o.b) && o.r > o.l && o.b > o.t;
@@ -938,7 +953,7 @@ button:not(:disabled):active, label.btn:active { background: var(--accent); colo
     if (!dbDoc || !dbDirty) return;
     if (dbBusy) { clearTimeout(dbTimer); dbTimer = setTimeout(flushDb, 700); return; }
     dbBusy = true; dbDirty = false;
-    dbDoc.set({ last: { w: S.W, h: S.H }, rects: sizes, updated: Date.now() })
+    dbDoc.set({ last: lastState(), rects: sizes, updated: Date.now() })
       .catch(function () {})
       .then(function () { dbBusy = false; });
   }
@@ -975,7 +990,8 @@ button:not(:disabled):active, label.btn:active { background: var(--accent); colo
           // この一回目の読み込みで、まだ大きさを触っていなければ、最後に閉じた大きさを戻す
           if (validSize(d.last) && S.W === initW && S.H === initH) {
             S.W = d.last.w; S.H = d.last.h; S.x = S.W * 0.3; S.y = S.H * 0.78;
-            lastJson = S.W + 'x' + S.H;
+            if (!blocks.length && validBl(d.last.bl)) { restoreBlocks(d.last.bl); renderBlocks(); }
+            lastJson = JSON.stringify(lastState());
             resize(); syncLen();
           }
           dbDoc = ref;
