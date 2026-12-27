@@ -110,6 +110,8 @@ summary { min-height: 44px; display: flex; align-items: center; padding: 0 14px;
 .ghead button { min-height: 40px; }
 .bsel { display: flex; align-items: center; gap: 8px; font-size: .8125rem; color: var(--muted); }
 .bsel select { min-height: 40px; font: inherit; font-size: 1rem; color: var(--fg); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 0 8px; }
+.sh2 { font-size: .9375rem; margin: 14px 0 4px; }
+.hint { color: var(--muted); font-size: .8125rem; margin: 0 0 6px; }
 .brow { display: flex; flex-direction: column; gap: 8px; padding: 10px 8px; border-top: 1px solid var(--line); border-radius: 8px; }
 .brow.sel { background: var(--bg); box-shadow: inset 0 0 0 2px var(--accent); }
 .bhead { display: flex; align-items: center; justify-content: space-between; font-weight: 500; }
@@ -201,6 +203,13 @@ button:not(:disabled):active, label.btn:active { background: var(--accent); colo
           <button id="addGroup" type="button">グループを追加</button>
         </div>
         <div id="blocks"></div>
+        <h3 class="sh2">ブロックの保存</h3>
+        <p class="hint">グループ・座標・オン／オフごと保存します（画像を入れているとき）</p>
+        <div class="row">
+          <input id="saveBName" class="sedit" type="text" maxlength="30" placeholder="名前（省略可）" aria-label="ブロックの保存名">
+          <button id="saveBlocks" type="button">ブロックを保存</button>
+        </div>
+        <div id="bsaved"></div>
       </div>
     </details>
 
@@ -935,6 +944,74 @@ button:not(:disabled):active, label.btn:active { background: var(--accent); colo
   }
 
   // 保存した4辺を、今の画像の位置・大きさに当てはめて適用する
+  // ブロックだけの保存（画像のpxで保存するので、同じサイズの画像を入れているときに使える）
+  var LS_BSETS = 'reflect.blocksets';
+  function validBset(z) {
+    return z && z.iw > 0 && z.ih > 0 && Array.isArray(z.bk) && z.bk.length > 0;
+  }
+  function normBset(z) {
+    return { iw: z.iw | 0, ih: z.ih | 0, name: typeof z.name === 'string' ? z.name.slice(0, 30) : '', gr: curGroupsOf(z.gr), bk: validBk(z.bk) };
+  }
+  var bsets = lsGet(LS_BSETS);
+  bsets = Array.isArray(bsets) ? bsets.filter(validBset).map(normBset).slice(0, 10) : [];
+  function sameBset(a, b) { return a.iw === b.iw && a.ih === b.ih && JSON.stringify(a.gr) === JSON.stringify(b.gr) && JSON.stringify(a.bk) === JSON.stringify(b.bk); }
+  function mergeBsets(a, b) {
+    var out = [];
+    (a || []).concat(b || []).filter(validBset).map(normBset).forEach(function (z) {
+      var ex = out.filter(function (q) { return sameBset(q, z); })[0];
+      if (ex) { if (!ex.name && z.name) ex.name = z.name; return; }
+      out.push(z);
+    });
+    return out.slice(0, 10);
+  }
+  function applyBset(z) {
+    if (!img || img.width !== z.iw || img.height !== z.ih) return;
+    groups = validGroups(z.gr); selGroup = 0;
+    blocks = z.bk.map(function (q) {
+      var b = { x: 0, y: 0, w: 1, h: 1, on: q.on !== false, g: q.g >= 0 && q.g < groups.length ? q.g : 0, v: { l: q.l, t: q.t, r: q.r, b: q.b } };
+      vToBlock(b); return b;
+    });
+    S.blocksOn = true; $('blkOn').checked = true; selBlock = -1;
+    renderBlocks(); draw(); saveLast();
+  }
+  function renderBsets() {
+    var box = $('bsaved');
+    if (!box) return;
+    box.textContent = '';
+    $('saveBlocks').disabled = !img;
+    if (!bsets.length) { var p = document.createElement('p'); p.className = 'empty'; p.textContent = '保存したブロックはまだありません'; box.appendChild(p); return; }
+    bsets.forEach(function (z, i) {
+      var row = document.createElement('div'); row.className = 'srow';
+      var t = document.createElement('span');
+      var nm = document.createElement('b'); nm.className = 'sname' + (z.name ? '' : ' noname'); nm.textContent = z.name || '名前なし';
+      var sub = document.createElement('small');
+      sub.textContent = '画像' + z.iw + '×' + z.ih + '  ブロック' + z.bk.length + '個' + (z.gr.length > 1 ? '  グループ' + z.gr.map(function (g) { return g.n; }).join('・') : '');
+      t.appendChild(nm); t.appendChild(sub);
+      var a = document.createElement('button'); a.type = 'button'; a.textContent = '適用';
+      var ok = img && img.width === z.iw && img.height === z.ih;
+      if (!ok) { a.disabled = true; a.title = '同じサイズの画像を入れると適用できます'; }
+      var aTimer = null;
+      a.addEventListener('click', function () {
+        applyBset(z);
+        a.setAttribute('aria-pressed', 'true'); a.textContent = '適用しました';
+        clearTimeout(aTimer);
+        aTimer = setTimeout(function () { a.setAttribute('aria-pressed', 'false'); a.textContent = '適用'; }, 1500);
+      });
+      var d = document.createElement('button'); d.type = 'button'; d.textContent = '削除';
+      d.addEventListener('click', function () { bsets.splice(i, 1); lsSet(LS_BSETS, bsets); renderBsets(); queueDb(); });
+      row.appendChild(t); row.appendChild(a); row.appendChild(d); box.appendChild(row);
+    });
+  }
+  $('saveBlocks').addEventListener('click', function () {
+    if (!img || !blocks.length) return;
+    var z0 = normBset({ iw: img.width, ih: img.height, name: ($('saveBName').value || '').trim(), gr: curGroups(), bk: curBlocks() });
+    var prev = bsets.filter(function (z) { return sameBset(z, z0); })[0];
+    if (prev && !z0.name) z0.name = prev.name;
+    bsets = bsets.filter(function (z) { return !sameBset(z, z0); });
+    bsets.unshift(z0); bsets = bsets.slice(0, 10);
+    lsSet(LS_BSETS, bsets); renderBsets(); queueDb();
+    $('saveBName').value = '';
+  });
   function canApply(z) { return z.iw ? !!(img && img.width === z.iw && img.height === z.ih) : !img; }
   function applyRect(z) {
     if (!canApply(z)) return;
@@ -958,6 +1035,7 @@ button:not(:disabled):active, label.btn:active { background: var(--accent); colo
     resize(); syncLen(); saveLast();
   }
   function renderSizes() {
+    renderBsets();
     var box = $('saved');
     box.textContent = '';
     if (!sizes.length) {
@@ -1048,7 +1126,7 @@ button:not(:disabled):active, label.btn:active { background: var(--accent); colo
     if (!dbDoc || !dbDirty) return;
     if (dbBusy) { clearTimeout(dbTimer); dbTimer = setTimeout(flushDb, 700); return; }
     dbBusy = true; dbDirty = false;
-    dbDoc.set({ last: lastState(), rects: sizes, updated: Date.now() })
+    dbDoc.set({ last: lastState(), rects: sizes, bsets: bsets, updated: Date.now() })
       .catch(function () {})
       .then(function () { dbBusy = false; });
   }
@@ -1081,7 +1159,8 @@ button:not(:disabled):active, label.btn:active { background: var(--accent); colo
         var d = snap.exists ? snap.data() : null;
         if (d) {
           var merged = mergeRects(d.rects, sizes);
-          var changed = JSON.stringify(merged) !== JSON.stringify(d.rects || []);
+          var changed = JSON.stringify(merged) !== JSON.stringify(d.rects || []) || JSON.stringify(mergeBsets(d.bsets, bsets)) !== JSON.stringify(d.bsets || []);
+          bsets = mergeBsets(d.bsets, bsets); lsSet(LS_BSETS, bsets);
           sizes = merged; lsSet(LS_SIZES, sizes); renderSizes();
           // この一回目の読み込みで、まだ大きさを触っていなければ、最後に閉じた大きさを戻す
           if (validSize(d.last) && S.W === initW && S.H === initH) {
