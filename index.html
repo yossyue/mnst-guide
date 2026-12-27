@@ -155,10 +155,15 @@ button:not(:disabled):active, label.btn:active { background: var(--accent); colo
     <div class="seg" role="group" aria-label="操作">
       <button id="modeStart" type="button" aria-pressed="true">始点</button>
       <button id="modeAim" type="button" aria-pressed="false">線</button>
-      <button id="modeImg" type="button" aria-pressed="false">画像</button>
       <button id="modeBlock" type="button" aria-pressed="false">ブロック</button>
       <button id="modeFull" type="button">拡大</button>
     </div>
+  </section>
+
+  <section class="bar" id="blkPanel" hidden>
+    <h2 class="sh">ブロックの表示</h2>
+    <label class="chk"><input id="bpAll" type="checkbox">ブロック全体</label>
+    <div id="bpGroups"></div>
   </section>
 
   <section class="bar">
@@ -169,7 +174,7 @@ button:not(:disabled):active, label.btn:active { background: var(--accent); colo
       <span class="in"><input id="bounces" type="number" inputmode="numeric" min="1" max="200" step="1" value="8">回</span>
     </div>
 
-    <div class="nf">
+    <div class="nf" id="lwBox" hidden>
       <label for="lw">線の太さ</label>
       <span class="in"><input id="lw" type="number" inputmode="decimal" min="0.5" max="40" step="any" value="1.8">px</span>
     </div>
@@ -486,7 +491,8 @@ button:not(:disabled):active, label.btn:active { background: var(--accent); colo
     S.mode = m;
     $('modeStart').setAttribute('aria-pressed', m === 'start');
     $('modeAim').setAttribute('aria-pressed', m === 'aim');
-    $('modeImg').setAttribute('aria-pressed', m === 'img');
+    $('blkPanel').hidden = m !== 'block';
+    renderBlkPanel();
     $('modeBlock').setAttribute('aria-pressed', m === 'block');
     $('fBlock').setAttribute('aria-pressed', m === 'block');
     $('fStart').setAttribute('aria-pressed', m === 'start');
@@ -733,7 +739,7 @@ button:not(:disabled):active, label.btn:active { background: var(--accent); colo
       if (!n) { var p = document.createElement('p'); p.className = 'empty'; p.textContent = 'ブロックはまだありません'; sec.appendChild(p); }
       box.appendChild(sec);
     });
-    markSel(); syncBlocks();
+    markSel(); syncBlocks(); renderBlkPanel();
   }
   function addBlock(gi) {
     if (gi === undefined) gi = selGroup;
@@ -744,6 +750,25 @@ button:not(:disabled):active, label.btn:active { background: var(--accent); colo
     selBlock = blocks.length - 1;
     renderBlocks(); draw();
   }
+  // 「ブロック」ボタンを押したときに出るパネル: ブロック全体と、グループ別のオン・オフ
+  function renderBlkPanel() {
+    var all = $('bpAll'), box = $('bpGroups');
+    if (!all || !box) return;
+    all.checked = S.blocksOn; box.textContent = '';
+    groups.forEach(function (g) {
+      var l = document.createElement('label'); l.className = 'chk';
+      var c = document.createElement('input'); c.type = 'checkbox'; c.checked = g.on !== false; c.disabled = !S.blocksOn;
+      c.addEventListener('change', function () { g.on = c.checked; renderBlocks(); draw(); saveLast(); });
+      l.appendChild(c); l.appendChild(document.createTextNode('グループ ' + g.name));
+      box.appendChild(l);
+    });
+  }
+  function setBlocksOn(on) {
+    S.blocksOn = on; $('blkOn').checked = on;
+    if (on && !blocks.length) addBlock();
+    if (!on && S.mode === 'block') setMode('aim'); else { renderBlkPanel(); draw(); }
+  }
+  $('bpAll').addEventListener('change', function (e) { setBlocksOn(e.target.checked); });
   function enableBlocks() {
     S.blocksOn = true; $('blkOn').checked = true;
     if (!blocks.length) addBlock(); else { renderBlocks(); draw(); }
@@ -831,15 +856,10 @@ button:not(:disabled):active, label.btn:active { background: var(--accent); colo
 
   $('modeStart').addEventListener('click', function () { setMode('start'); });
   $('modeAim').addEventListener('click', function () { setMode('aim'); });
-  $('modeImg').addEventListener('click', function () { setMode('img'); });
   // 「ブロック」を押すと、ブロックを使う設定になり、まだ無ければ1つ置く
   $('modeBlock').addEventListener('click', function () { enableBlocks(); setMode('block'); });
   $('fBlock').addEventListener('click', function () { enableBlocks(); setMode('block'); });
-  $('blkOn').addEventListener('change', function (e) {
-    S.blocksOn = e.target.checked;
-    if (S.blocksOn && !blocks.length) addBlock();
-    if (!S.blocksOn && S.mode === 'block') setMode('aim'); else draw();
-  });
+  $('blkOn').addEventListener('change', function (e) { setBlocksOn(e.target.checked); });
   $('addBlock').addEventListener('click', function () { S.blocksOn = true; $('blkOn').checked = true; addBlock(); });
   $('addGroup').addEventListener('click', function () {
     if (groups.length >= 20) return;
@@ -1249,6 +1269,7 @@ button:not(:disabled):active, label.btn:active { background: var(--accent); colo
         ip.w = im.width * k2; ip.h = im.height * k2;
         ip.x = S.W / 2 - (z.l + z.r) / 2 * k2; ip.y = S.H / 2 - (z.t + z.b) / 2 * k2;
       }
+      $('lwBox').hidden = false;   // 線の太さの設定は、画像を入れている間だけ出す
       blocks.forEach(function (b) { if (!b.v) b.v = blockToV(b, true); });   // 初めて画像を入れたとき、今のブロックの座標を画像のpxとして固定する
       renderBlocks();
       base = { w: ip.w, h: ip.h };
@@ -1263,6 +1284,7 @@ button:not(:disabled):active, label.btn:active { background: var(--accent); colo
   $('clearImg').addEventListener('click', function () {
     img = null; $('ipct').disabled = true; $('ipctR').disabled = true;
     blocks.forEach(function (b) { delete b.v; });
+    $('lwBox').hidden = true; S.lw = 1.8; $('lw').value = 1.8;   // 画像を外すと線の太さは1.8pxに固定して、設定は隠す
     renderBlocks(); syncLen(); renderSizes(); draw();
   });
 
