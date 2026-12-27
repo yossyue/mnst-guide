@@ -997,9 +997,18 @@ button:not(:disabled):active, label.btn:active { background: var(--accent); colo
         clearTimeout(aTimer);
         aTimer = setTimeout(function () { a.setAttribute('aria-pressed', 'false'); a.textContent = '適用'; }, 1500);
       });
+      var up = document.createElement('button'); up.type = 'button'; up.textContent = '更新';
+      if (!img || !blocks.length) { up.disabled = true; up.title = '画像を入れてブロックを置くと更新できます'; }
+      up.addEventListener('click', function () {
+        if (!confirm('「' + (z.name || '名前なし') + '」を今のブロックで上書きしますか？')) return;
+        var n = normBset({ iw: img.width, ih: img.height, name: z.name, gr: curGroups(), bk: curBlocks() });
+        bsets[i] = n;
+        bsets = bsets.filter(function (q, k) { return k === i || !sameBset(q, n); });
+        lsSet(LS_BSETS, bsets); renderBsets(); queueDb();
+      });
       var d = document.createElement('button'); d.type = 'button'; d.textContent = '削除';
       d.addEventListener('click', function () { bsets.splice(i, 1); lsSet(LS_BSETS, bsets); renderBsets(); queueDb(); });
-      row.appendChild(t); row.appendChild(a); row.appendChild(d); box.appendChild(row);
+      row.appendChild(t); row.appendChild(a); row.appendChild(up); row.appendChild(d); box.appendChild(row);
     });
   }
   $('saveBlocks').addEventListener('click', function () {
@@ -1074,9 +1083,17 @@ button:not(:disabled):active, label.btn:active { background: var(--accent); colo
         clearTimeout(aTimer);
         aTimer = setTimeout(function () { a.setAttribute('aria-pressed', 'false'); a.textContent = '適用'; }, 1500);
       });
+      var up = document.createElement('button'); up.type = 'button'; up.textContent = '更新';
+      up.addEventListener('click', function () {
+        if (!confirm('「' + (z.name || '名前なし') + '」を今の長方形・ブロックで上書きしますか？')) return;
+        var n = curRectEntry(z.name);
+        sizes[i] = n;
+        sizes = sizes.filter(function (q, k) { return k === i || !sameRect(q, n); });   // 同じ内容が他にあれば1つにまとめる
+        lsSet(LS_SIZES, sizes); renderSizes(); queueDb();
+      });
       var d = document.createElement('button'); d.type = 'button'; d.textContent = '削除';
       d.addEventListener('click', function () { sizes.splice(i, 1); lsSet(LS_SIZES, sizes); renderSizes(); queueDb(); });
-      row.appendChild(t); row.appendChild(a); row.appendChild(rn); row.appendChild(d); box.appendChild(row);
+      row.appendChild(t); row.appendChild(a); row.appendChild(up); row.appendChild(rn); row.appendChild(d); box.appendChild(row);
     });
   }
   // 今のブロックを全部、長方形と同じ座標（画像があれば画像内px）と、ブロックごとのオン・オフつきで返す
@@ -1090,13 +1107,16 @@ button:not(:disabled):active, label.btn:active { background: var(--accent); colo
       };
     });
   }
-  $('saveSize').addEventListener('click', function () {
-    var z0 = {
+  function curRectEntry(name) {
+    return {
       l: r1(getEdge('l')), t: r1(getEdge('t')), r: r1(getEdge('r')), b: r1(getEdge('b')),
       iw: img ? img.width : 0, ih: img ? img.height : 0,
       bk: curBlocks(), gr: curGroups(),
-      name: ($('saveName').value || '').trim().slice(0, 30)
+      name: (name || '').trim().slice(0, 30)
     };
+  }
+  $('saveSize').addEventListener('click', function () {
+    var z0 = curRectEntry($('saveName').value);
     var prev = sizes.filter(function (z) { return sameRect(z, z0); })[0];
     if (prev && !z0.name) z0.name = prev.name || '';   // 同じ位置を名前なしで保存しても、前の名前を残す
     sizes = sizes.filter(function (z) {
