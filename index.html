@@ -174,9 +174,10 @@ button:not(:disabled):active, label.btn:active { background: var(--accent); colo
       <span class="in"><input id="bounces" type="number" inputmode="numeric" min="1" max="200" step="1" value="8">回</span>
     </div>
 
-    <div class="nf" id="lwBox" hidden>
-      <label for="lw">線の太さ</label>
-      <span class="in"><input id="lw" type="number" inputmode="decimal" min="0.5" max="40" step="any" value="1.8">px</span>
+    <div class="nf">
+      <label for="trans">線の透明度</label>
+      <span class="in"><input id="trans" type="number" inputmode="numeric" min="0" max="100" step="1" value="0">%</span>
+      <input id="transR" class="rg" type="range" min="0" max="100" step="1" value="0" aria-label="線の透明度のバー">
     </div>
 
     <div class="row">
@@ -301,7 +302,7 @@ button:not(:disabled):active, label.btn:active { background: var(--accent); colo
     { name: '赤', v: '#ff3b30' }, { name: '黄', v: '#ffd60a' }, { name: '緑', v: '#30d158' },
     { name: '青', v: '#0a84ff' }, { name: '白', v: '#ffffff' }, { name: '黒', v: '#111111' }
   ];
-  var S = { W: 180, H: 200, x: 0.3 * 180, y: 0.78 * 200, dx: 0.42, dy: -0.9, n: 8, lw: 1.8, mode: 'start', color: COLORS[0].v, aimed: true, blocksOn: false };
+  var S = { W: 180, H: 200, x: 0.3 * 180, y: 0.78 * 200, dx: 0.42, dy: -0.9, n: 8, lw: 1.8, trans: 0, mode: 'start', color: COLORS[0].v, aimed: true, blocksOn: false };
   var view = { ox: 0, oy: 0, s: 1 }, off = { x: 0, y: 0 }, img = null, imgUrl = null, ip = { x: 0, y: 0, w: 1, h: 1 };
   var exporting = false;   // 画像として書き出す間だけtrue（つまみ・十字・選択枠は描かない）
   var groups = [{ name: 'A', on: true }], selGroup = 0;   // ブロックのまとまり（フォルダ）。各ブロックは b.g でどのグループかを持つ
@@ -402,6 +403,7 @@ button:not(:disabled):active, label.btn:active { background: var(--accent); colo
   }
   function css(n) { return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
 
+  var lineCv = document.createElement('canvas');
   function draw() {
     lockBlocks();
     var w = exporting ? view.cw : cv.clientWidth, h = exporting ? view.ch : cv.clientHeight;
@@ -451,6 +453,12 @@ button:not(:disabled):active, label.btn:active { background: var(--accent); colo
     // 線: 暗い縁取りの上に色線を重ね、どんな画像の上でも見えるようにする
     // 引く向きと逆に、壁までの線を1本だけ（反射しない）緑で出す
     // 始点を選んでいる間は線を隠す（設定は残したまま。始点を決めて「線」に移ると同じ形で出る）
+    // 透明度があるときは、線を別のcanvasに描いてからまとめて薄く重ねる（縁取りが色に透けて黒ずまないように）
+    var main = ctx;
+    if (S.trans > 0) {
+      lineCv.width = main.canvas.width; lineCv.height = main.canvas.height;
+      ctx = lineCv.getContext('2d'); ctx.setTransform(main.getTransform());
+    }
     var hideLines = S.mode === 'start' && !exporting;
     var bk = norm(S.dx, S.dy); bk = { x: -bk.x, y: -bk.y };
     var bkt = castRay({ x: S.x, y: S.y }, bk).t;   // ブロックがあれば、その手前まで
@@ -468,6 +476,11 @@ button:not(:disabled):active, label.btn:active { background: var(--accent); colo
       pts.forEach(function (q, i) { var s = toS(q); if (i) ctx.lineTo(s.x, s.y); else ctx.moveTo(s.x, s.y); });
       ctx.strokeStyle = 'rgba(0,0,0,.5)'; ctx.lineWidth = S.lw + 2.5; ctx.stroke();
       ctx.strokeStyle = S.color; ctx.lineWidth = S.lw; ctx.stroke();
+    }
+
+    if (ctx !== main) {
+      ctx = main; ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.globalAlpha = 1 - S.trans / 100; ctx.drawImage(lineCv, 0, 0); ctx.restore();
     }
 
     // 始点を選ぶ間だけ、小さな十字で位置を示す（丸は使わない）
@@ -869,12 +882,17 @@ button:not(:disabled):active, label.btn:active { background: var(--accent); colo
     S.n = Math.min(200, v); draw();
   });
   $('bounces').addEventListener('change', function (e) { e.target.value = S.n; });
-  $('lw').addEventListener('input', function (e) {
+  function setTrans(v) { S.trans = v; draw(); }
+  $('trans').addEventListener('input', function (e) {
     var v = parseFloat(e.target.value);
-    if (!(v >= 0.5)) return;
-    S.lw = Math.min(40, v); draw();
+    if (!(v >= 0)) return;
+    v = Math.min(100, v); $('transR').value = v; setTrans(v);
   });
-  $('lw').addEventListener('change', function (e) { e.target.value = S.lw; });
+  $('trans').addEventListener('change', function (e) { e.target.value = S.trans; });
+  $('transR').addEventListener('input', function (e) {
+    var v = parseFloat(e.target.value);
+    $('trans').value = v; setTrans(v);
+  });
 
   // 各辺を、始点からの距離で動かす。反対側の辺は動かない
   // 他の辺は画面上で動かさない。画面からはみ出すときだけ全体を合わせ直す
@@ -1265,7 +1283,6 @@ button:not(:disabled):active, label.btn:active { background: var(--accent); colo
         ip.w = im.width * k2; ip.h = im.height * k2;
         ip.x = S.W / 2 - (z.l + z.r) / 2 * k2; ip.y = S.H / 2 - (z.t + z.b) / 2 * k2;
       }
-      $('lwBox').hidden = false;   // 線の太さの設定は、画像を入れている間だけ出す
       blocks.forEach(function (b) { if (!b.v) b.v = blockToV(b, true); });   // 初めて画像を入れたとき、今のブロックの座標を画像のpxとして固定する
       renderBlocks();
       base = { w: ip.w, h: ip.h };
